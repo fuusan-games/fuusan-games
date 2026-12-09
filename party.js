@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var GAMES = [
+    ['flat-sugoroku', '🎲', 'ふらっとすごろく'],
     ['mogitate-kajuen', '🍎', 'もぎたて果樹園'],
     ['shitterukko', '🤫', 'しってるっこ'], ['hentekko-paint', '🖍️', 'へんてこペイント'], ['mojikakushi-battle', '🀄', 'もじかくしバトル'], ['iranai-kuma', '🃏', 'いらないクマ！'],
     ['zurekko', '🐺', 'ずれっこ'], ['oboete-order', '☕', 'おぼえてオーダー！'], ['fuuma-no-toki', '👿', '封魔の刻'],
@@ -17,7 +18,7 @@
     ['niwatoridori', '🐔', 'ニワトリドリ'], ['flat-creatures', '🐲', 'ふらっとクリーチャーズ（2人）'], ['genjuu-duel', '🐉', '幻獣デュエル（2人）']
   ];
   // パーティー対応済みのゲーム（順次ふやす）
-  var READY = ['mogitate-kajuen', 'shitterukko', 'mojikakushi-battle', 'hentekko-paint', 'iranai-kuma', 'zurekko', 'todoke-koibumi', 'sukusuku-garden', 'oukoku-souha', 'niwatoridori', 'koroiro', 'nanamekuri', 'gomoji-pitari', 'yobigoe-yakata', 'oboete-order', 'fuuma-no-toki', 'tatoete-narabe', 'mienai-meiro', 'oboeteru-watashi', 'hitokoto-hint', 'kakutori-jin', 'iro-tile-koubou', 'suuretsu-jin', 'moribiraki', 'flat-creatures', 'genjuu-duel'];
+  var READY = ['flat-sugoroku', 'mogitate-kajuen', 'shitterukko', 'mojikakushi-battle', 'hentekko-paint', 'iranai-kuma', 'zurekko', 'todoke-koibumi', 'sukusuku-garden', 'oukoku-souha', 'niwatoridori', 'koroiro', 'nanamekuri', 'gomoji-pitari', 'yobigoe-yakata', 'oboete-order', 'fuuma-no-toki', 'tatoete-narabe', 'mienai-meiro', 'oboeteru-watashi', 'hitokoto-hint', 'kakutori-jin', 'iro-tile-koubou', 'suuretsu-jin', 'moribiraki', 'flat-creatures', 'genjuu-duel'];
   var HUB = 'fuusan-games';
   var SS = 'fuu-party';
   var Q = new URLSearchParams(location.search);
@@ -27,8 +28,8 @@
   else { try { info = JSON.parse(sessionStorage.getItem(SS)); } catch (e) {} }
   if (info && norm(info.code).length !== 4) info = null;
   if (info) { try { sessionStorage.setItem(SS, JSON.stringify(info)); } catch (e) {} }
-  // ひろばの中にあるゲーム。URL は /<hub>/mogitate-kajuen/ （party.js の隣）。ほかのゲームはひろばの1つ上。
-  var NESTED = { 'mogitate-kajuen': 1 };
+  // ひろばの中にあるゲーム。URL は /<hub>/<game>/ （party.js の隣）。ほかのゲームはひろばの1つ上。
+  var NESTED = { 'flat-sugoroku': 1, 'mogitate-kajuen': 1 };
   // party.js 自身のディレクトリがひろばのルート（/fuusan-games/ または /）
   var HUB_ROOT = (function () {
     var s = document.currentScript;
