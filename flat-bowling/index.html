@@ -12,7 +12,7 @@
   --tx:#f8fafc;--mut:#cbd5e1;--acc:#f59e0b;--acc2:#fbbf24;--ok:#10b981;--pink:#ec4899;--sky:#38bdf8;--bad:#ef4444;
   --rad:14px;--tap:44px;
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{
   margin:0;padding:0;width:100%;height:100%;
   background:var(--bg);color:var(--tx);
@@ -83,7 +83,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .row-between{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .field{
   width:100%;min-height:44px;padding:8px 12px;border-radius:10px;
-  border:1px solid var(--line);background:#0f172a;color:#fff;font-size:15px;
+  border:1px solid var(--line);background:#0f172a;color:#fff;font-size:16px;
 }
 .seat-row{
   display:flex;align-items:center;gap:8px;padding:7px 8px;
@@ -91,7 +91,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 }
 .seat-row select{
   min-height:40px;padding:4px 8px;border-radius:8px;
-  background:var(--card2);border:1px solid var(--line);color:#fff;font-size:13px;
+  background:var(--card2);border:1px solid var(--line);color:#fff;font-size:16px;
 }
 .seat-row .btn-x{min-width:44px;min-height:44px;padding:0;background:rgba(239,68,68,.2);color:#fca5a5}
 
@@ -4210,11 +4210,14 @@ var qrcode = function() {
     }
 
     function drawLane(state, now) {
+      // 毎フレーム変換を必ず初期化（例外で restore が飛んでも拡大が累積しない）
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.save();
+      try {
       ctx.scale(dpr, dpr);
 
       // Camera zoom & impact shake transform (disabled in reducedMotion)
-      var camZoom = (!state.reducedMotion && state.camZoom) ? state.camZoom : 1.0;
+      var camZoom = (!state.reducedMotion && isFinite(state.camZoom) && state.camZoom > 0) ? state.camZoom : 1.0;
       var shakeX = (!state.reducedMotion && state.shakeX) ? state.shakeX : 0;
       var shakeY = (!state.reducedMotion && state.shakeY) ? state.shakeY : 0;
 
@@ -4547,11 +4550,12 @@ var qrcode = function() {
 
       // 9. Draw Pins (back to front by y, with optional pinsetter drop offset)
       var pins = state.pins || [];
+      var psProg = (state.pinsetter && isFinite(state.pinsetter.progress)) ? state.pinsetter.progress : 0;
       var pinDropY = (state.pinsetter && state.pinsetter.mode === 'drop')
-        ? (1 - state.pinsetter.progress) * 48
+        ? (1 - psProg) * 48
         : 0;
       var sweepY = (state.pinsetter && state.pinsetter.mode === 'sweep')
-        ? (0.72 + state.pinsetter.progress * 0.32)
+        ? (0.72 + psProg * 0.32)
         : -1;
 
       var order = [0,1,2,3,4,5,6,7,8,9].sort(function (a, b) {
@@ -4663,7 +4667,11 @@ var qrcode = function() {
         ctx.fillRect(-40, -40, W + 80, H + 80);
       }
 
-      ctx.restore();
+      } finally {
+        // save した分を必ず戻す（途中で例外が出ても変換・状態を持ち越さない）
+        ctx.restore();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
     }
 
     function drawNeighborLane(side) {
@@ -5428,6 +5436,7 @@ var qrcode = function() {
         mode: 'sweep',
         startTs: performance.now(),
         dur: 300,
+        progress: 0,
         pins: lastFrame ? lastFrame.pins : [],
         rackReset: rackReset,
         gimmick: E.currentGimmick(G)
@@ -6165,6 +6174,8 @@ var qrcode = function() {
   window.FB_DEBUG = {
     get G() { return G; },
     get animState() { return animState; },
+    get camZoom() { return camZoom; },
+    get pinsetter() { return pinsetterState; },
     get armedItem() { return armedItem; },
     commitThrow: commitThrow,
     setPos: function (x) {
