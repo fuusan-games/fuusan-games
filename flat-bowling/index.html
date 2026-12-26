@@ -233,9 +233,27 @@ button:disabled{opacity:.45;cursor:not-allowed}
 /* Bottom Controls Dock */
 .dock{
   background:#131c31;border-top:1px solid var(--line);
-  padding:6px 10px;flex-shrink:0;
-  display:flex;flex-direction:column;gap:6px;
+  padding:5px 8px;flex-shrink:0;
+  display:flex;flex-direction:column;gap:4px;
 }
+.power-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+.pow-btn{
+  min-height:44px;padding:4px 4px;font-size:12px;border-radius:10px;
+  background:var(--card2);border:2px solid rgba(255,255,255,.12);color:var(--mut);
+  white-space:nowrap;
+}
+.pow-btn.on{color:#fff}
+.pow-btn[data-power="soft"].on{background:rgba(16,185,129,.24);border-color:#34d399}
+.pow-btn[data-power="normal"].on{background:rgba(56,189,248,.24);border-color:#38bdf8}
+.pow-btn[data-power="hard"].on{background:rgba(249,115,22,.28);border-color:#fb923c}
+.char-strip{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.char-strip::-webkit-scrollbar{display:none}
+.char-pill{
+  flex:0 0 auto;min-height:44px;padding:6px 10px;border-radius:10px;
+  background:var(--card2);border:2px solid transparent;font-size:12px;color:var(--mut);
+  white-space:nowrap;
+}
+.char-pill.on{background:rgba(245,158,11,.22);border-color:var(--acc);color:#fff}
 .items-row{
   display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
   scrollbar-width:none;
@@ -383,6 +401,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <span>短時間で決着！</span>
         </button>
       </div>
+      <div style="margin-top:8px">
+        <div style="font-size:11px;font-weight:700;color:var(--mut);margin-bottom:4px">あなたの投球キャラ</div>
+        <div class="char-strip" id="myCharStrip"></div>
+      </div>
       <div class="high-box">
         <span>🏆 1人プレイ ハイスコア</span>
         <strong id="highScoreVal" style="color:#fde68a">0 点</strong>
@@ -521,6 +543,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <!-- Bottom Controls Dock -->
     <div class="dock">
         <div class="items-row hide" id="itemsRow"></div>
+        <div class="power-row" id="powerRow" role="group" aria-label="球の強さ">
+          <button type="button" class="pow-btn" data-power="soft">🍃 ソフト</button>
+          <button type="button" class="pow-btn on" data-power="normal">⚡ 標準</button>
+          <button type="button" class="pow-btn" data-power="hard">🔥 豪速</button>
+        </div>
         <div class="ctrl-row">
           <span class="pos-lbl">立ち位置</span>
           <input type="range" id="posSlider" min="-70" max="70" value="0" step="1" aria-label="立ち位置調整">
@@ -2894,17 +2921,27 @@ var qrcode = function() {
     return qrcode;
 }));
 </script>
-<script>/* ふらっとボウリング - データ定義 */
+<script>/* ふらっとボウリング v3 - データ定義 */
 (function (root) {
   'use strict';
   var CHARS = [
-    { id: 'fuusan', name: 'ふーさん', emoji: '🐻', color: '#e67e22', ball: '#f59e0b', accent: '#fef3c7' },
-    { id: 'mimi',   name: 'ミミ',     emoji: '🐰', color: '#ec4899', ball: '#f472b6', accent: '#fce7f3' },
-    { id: 'robomi', name: 'ロボミ',   emoji: '🤖', color: '#3b82f6', ball: '#38bdf8', accent: '#e0f2fe' },
-    { id: 'nyako',  name: 'ニャコ',   emoji: '😺', color: '#a855f7', ball: '#c084fc', accent: '#f3e8ff' },
-    { id: 'pochita',name: 'ポチ太',   emoji: '🐶', color: '#10b981', ball: '#34d399', accent: '#d1fae5' },
-    { id: 'konta',  name: 'コンタ',   emoji: '🦊', color: '#ef4444', ball: '#fb7185', accent: '#ffe4e6' }
+    { id: 'fuusan',  name: 'ふーさん', emoji: '🐻', color: '#e67e22', ball: '#f59e0b', accent: '#fef3c7', fur: '#b45309', ear: '#92400e', jersey: '#f59e0b' },
+    { id: 'mimi',    name: 'ミミ',     emoji: '🐰', color: '#ec4899', ball: '#f472b6', accent: '#fce7f3', fur: '#f8fafc', ear: '#f472b6', jersey: '#ec4899' },
+    { id: 'robomi',  name: 'ロボミ',   emoji: '🤖', color: '#3b82f6', ball: '#38bdf8', accent: '#e0f2fe', fur: '#94a3b8', ear: '#38bdf8', jersey: '#2563eb' },
+    { id: 'nyako',   name: 'ニャコ',   emoji: '😺', color: '#a855f7', ball: '#c084fc', accent: '#f3e8ff', fur: '#d8b4fe', ear: '#9333ea', jersey: '#a855f7' },
+    { id: 'pochita', name: 'ポチ太',   emoji: '🐶', color: '#10b981', ball: '#34d399', accent: '#d1fae5', fur: '#d97706', ear: '#78350f', jersey: '#10b981' },
+    { id: 'konta',   name: 'コンタ',   emoji: '🦊', color: '#ef4444', ball: '#fb7185', accent: '#ffe4e6', fur: '#ea580c', ear: '#9a3412', jersey: '#ef4444' }
   ];
+
+  var BOWLER_CHAR = { id: 'bowler', name: 'ボウラー', emoji: '🎳', color: '#38bdf8', ball: '#2563eb', accent: '#e0f2fe', fur: '#fde68a', ear: '#0284c7', jersey: '#0ea5e9' };
+  var ALL_CHARS = [BOWLER_CHAR].concat(CHARS);
+
+  var POWER_MODES = {
+    soft:   { id: 'soft',   icon: '🍃', name: 'ソフト', baseSpeed: 0.45, minKmh: 18, maxKmh: 23, speedMult: 0.72, curveMult: 1.24, pinBoost: 0.88, desc: '遅め・大きく曲がる' },
+    normal: { id: 'normal', icon: '⚡', name: '標準',   baseSpeed: 0.76, minKmh: 25, maxKmh: 30, speedMult: 1.00, curveMult: 1.00, pinBoost: 1.00, desc: 'バランス重視' },
+    hard:   { id: 'hard',   icon: '🔥', name: '豪速',   baseSpeed: 0.96, minKmh: 33, maxKmh: 40, speedMult: 1.24, curveMult: 0.72, pinBoost: 1.28, desc: '超高速・強烈弾き' }
+  };
+  var POWER_KEYS = ['soft', 'normal', 'hard'];
 
   var CPU_LEVELS = [
     { id: 0, name: '弱い', short: '弱' },
@@ -2938,8 +2975,18 @@ var qrcode = function() {
     { main: '#d97706', hi: '#fde68a', dark: '#78350f' }
   ];
 
+  function charById(id) {
+    for (var i = 0; i < ALL_CHARS.length; i++) if (ALL_CHARS[i].id === id) return ALL_CHARS[i];
+    return BOWLER_CHAR;
+  }
+
   var FBData = {
     CHARS: CHARS,
+    BOWLER_CHAR: BOWLER_CHAR,
+    ALL_CHARS: ALL_CHARS,
+    charById: charById,
+    POWER_MODES: POWER_MODES,
+    POWER_KEYS: POWER_KEYS,
     CPU_LEVELS: CPU_LEVELS,
     GIMMICKS: GIMMICKS,
     GIMMICK_KEYS: GIMMICK_KEYS,
@@ -3228,23 +3275,29 @@ var qrcode = function() {
   }
 
   /* Pure trajectory predictor using the exact same oil->dry physics for aim guide */
+  function getPowerProfile(powerMode) {
+    var key = (powerMode && Data.POWER_MODES && Data.POWER_MODES[powerMode]) ? powerMode : 'normal';
+    return (Data.POWER_MODES && Data.POWER_MODES[key]) || { id: 'normal', minKmh: 25, maxKmh: 30, speedMult: 1.0, curveMult: 1.0, pinBoost: 1.0 };
+  }
+
   function predictTrajectory(params) {
     var x = clamp(Number(params.x0) || 0, -0.74, 0.74);
     var y = 0.03;
     var angle = clamp(Number(params.angle) || 0, -0.32, 0.32);
-    var speed = clamp(Number(params.speed) || 0.80, 0.35, 1.0);
+    var pProf = getPowerProfile(params.powerMode);
+    var speed = clamp(Number(params.speed) || pProf.baseSpeed || 0.80, 0.35, 1.0);
     var spin = clamp(Number(params.spin) || 0, -1.0, 1.0);
     var isRocket = params.item === 'rocket';
     var hasBumper = (params.gimmick === 'bumper' || params.item === 'bumper');
     var wind = (params.gimmick === 'wind') ? clamp(Number(params.wind) || 0, -0.6, 0.6) : 0;
 
-    var effSpeed = isRocket ? 1.38 : (0.58 + speed * 0.56);
-    var effSpin = isRocket ? 0 : spin;
+    var effSpeed = isRocket ? 1.46 : ((0.58 + speed * 0.56) * pProf.speedMult);
+    var effSpin = isRocket ? 0 : (spin * pProf.curveMult);
     var vx = Math.sin(angle) * effSpeed;
     var vy = Math.cos(angle) * effSpeed;
     var dt = 1 / 60;
     var pts = [];
-    for (var i = 0; i < 65; i++) {
+    for (var i = 0; i < 95; i++) {
       vx += hookAccelAt(y, effSpin) * dt;
       if (wind !== 0 && y < 0.88) vx += wind * 0.48 * dt;
       vy *= (1 - 0.04 * dt);
@@ -3279,11 +3332,13 @@ var qrcode = function() {
     var isMagnet = (item === 'magnet');
     var isCheer = (item === 'cheer');
 
+    var pProf = getPowerProfile(params.powerMode);
     var rBall = isBig ? R_BALL_BASE * 1.58 : R_BALL_BASE;
-    var mBall = isBig ? 10.5 : (isRocket ? 9.5 : 6.8);
-    var effSpeed = isRocket ? 1.38 : (0.58 + speed * 0.56);
-    var effSpin = isRocket ? 0 : spin;
-    var speedKmh = Math.round((isRocket ? 45 : (17 + speed * 19)) * 10) / 10;
+    var mBall = (isBig ? 10.5 : (isRocket ? 9.8 : 6.8)) * (pProf.id === 'hard' ? 1.24 : (pProf.id === 'soft' ? 0.88 : 1.0));
+    var effSpeed = isRocket ? 1.46 : ((0.58 + speed * 0.56) * pProf.speedMult);
+    var effSpin = isRocket ? 0 : (spin * pProf.curveMult);
+    var speedNorm = clamp((speed - 0.35) / 0.65, 0, 1);
+    var speedKmh = Math.round((isRocket ? 45 : (pProf.minKmh + speedNorm * (pProf.maxKmh - pProf.minKmh))) * 10) / 10;
 
     var ball = {
       x: x0,
@@ -3317,7 +3372,7 @@ var qrcode = function() {
     }
 
     var dt = 1 / 120;
-    var maxSteps = 300;
+    var maxSteps = 360;
     var frames = [];
     var events = [];
     var hitCount = 0;
@@ -3381,8 +3436,8 @@ var qrcode = function() {
         }
       }
 
-      // 3. Ball vs Pin collisions (lively 3D-feel loft & scatter)
-      var cheerBoost = isCheer ? 1.24 : 1.0;
+      // 3. Ball vs Pin collisions (lively 3D-feel loft & scatter, scaled by powerMode)
+      var cheerBoost = (isCheer ? 1.24 : 1.0) * pProf.pinBoost;
       var colRadius = ball.r + R_PIN * (isCheer ? 1.16 : 1.0);
       if (!ball.inGutter && ball.y > 0.65 && ball.y < 1.15) {
         for (var pIdx = 0; pIdx < 10; pIdx++) {
@@ -3418,7 +3473,7 @@ var qrcode = function() {
               if (!pin.knocked) {
                 pin.knocked = true;
                 pin.knockedNow = true;
-                pin.vz = 0.72 + clamp(vn * 0.85, 0, 1.15);
+                pin.vz = (0.72 + clamp(vn * 0.85, 0, 1.15)) * (pProf.id === 'hard' ? 1.25 : (pProf.id === 'soft' ? 0.82 : 1.0));
                 pin.vr = (cross >= 0 ? 1 : -1) * (6.5 + clamp(vn * 7.5, 0, 12));
                 hitCount++;
                 if (firstHitFrame < 0) firstHitFrame = Math.floor(step / 2);
@@ -3563,6 +3618,7 @@ var qrcode = function() {
       events: events,
       firstHitFrame: firstHitFrame,
       speedKmh: speedKmh,
+      powerMode: pProf.id,
       knockedIndices: knockedIndices,
       knockedCount: knockedIndices.length,
       newStanding: newStanding,
@@ -3710,6 +3766,7 @@ var qrcode = function() {
         seat: p.seat != null ? p.seat : i,
         name: p.name || ('プレイヤー' + (i + 1)),
         emoji: p.emoji || '🎳',
+        charId: p.charId || (p.emoji === '🐻' ? 'fuusan' : p.emoji === '🐰' ? 'mimi' : p.emoji === '🤖' ? 'robomi' : p.emoji === '😺' ? 'nyako' : p.emoji === '🐶' ? 'pochita' : p.emoji === '🦊' ? 'konta' : 'bowler'),
         color: p.color || Data.BALL_PALETTES[i % Data.BALL_PALETTES.length].main,
         paletteIdx: i % Data.BALL_PALETTES.length,
         cpu: p.cpu != null ? p.cpu : null,
@@ -3766,6 +3823,7 @@ var qrcode = function() {
       angle: clamp(Number(rawParams.angle) || 0, -0.32, 0.32),
       speed: clamp(Number(rawParams.speed) || 0.75, 0.35, 1.0),
       spin: clamp(Number(rawParams.spin) || 0, -1.0, 1.0),
+      powerMode: (rawParams.powerMode && Data.POWER_MODES[rawParams.powerMode]) ? rawParams.powerMode : 'normal',
       standing: G.standing.slice(),
       item: item,
       gimmick: gInfo ? gInfo.type : null,
@@ -4090,16 +4148,17 @@ var qrcode = function() {
       startRoll: startRoll,
       updateRoll: updateRoll,
       stopRoll: stopRoll,
-      pinHit: function (intensity, chainIdx) {
-        var v = Math.min(1, Math.max(0.28, intensity || 0.65));
-        var thickness = Math.min(1.4, 1 + (chainIdx || 0) * 0.06);
-        // Layer 1: crisp maple knock
-        tone(720 + Math.random() * 280, 0.075, 'triangle', 0.12 * v, 0, 240);
-        // Layer 2: mid-high crash "カシャーン！"
-        noise(0.14 * thickness, 2100 + Math.random() * 700, 1.2, 0.19 * v, 0, 'bandpass');
-        // Layer 3: secondary scatter clack
+      pinHit: function (intensity, chainIdx, isHard) {
+        var v = Math.min(1, Math.max(0.28, intensity || 0.65)) * (isHard ? 1.18 : 1.0);
+        var thickness = Math.min(1.45, 1 + (chainIdx || 0) * 0.06);
+        tone(720 + Math.random() * 280, 0.08, 'triangle', Math.min(0.22, 0.12 * v), 0, 220);
+        noise(0.14 * thickness, 2100 + Math.random() * 700, 1.2, Math.min(0.26, 0.19 * v), 0, 'bandpass');
+        if (isHard) {
+          // Heavy bass punch for 豪速 throws
+          tone(135, 0.16, 'sine', 0.16, 0, 58);
+        }
         if (v > 0.5) {
-          noise(0.09, 3200 + Math.random() * 600, 1.6, 0.09 * v, 0.035, 'highpass');
+          noise(0.09, 3200 + Math.random() * 600, 1.6, Math.min(0.14, 0.09 * v), 0.035, 'highpass');
         }
       },
       bumper: function () {
@@ -4476,11 +4535,13 @@ var qrcode = function() {
       // 7. Curved 2-Stage Trajectory Prediction Guide (while aiming or swiping)
       if (state.phase === 'aim' && state.canThrow && !state.pinsetter) {
         var aim = state.aimPreview;
+        var pProf = (Data.POWER_MODES && Data.POWER_MODES[state.powerMode]) || { baseSpeed: 0.76 };
         var predParams = {
           x0: state.ballX0 || 0,
           angle: aim ? aim.angle : 0,
-          speed: aim ? aim.speed : 0.84,
+          speed: aim ? aim.speed : pProf.baseSpeed,
           spin: aim ? aim.spin : (state.spinSetting || 0),
+          powerMode: state.powerMode || 'normal',
           item: state.activeItem,
           gimmick: state.gimmick ? state.gimmick.type : null,
           wind: state.gimmick ? state.gimmick.wind : 0
@@ -4519,12 +4580,14 @@ var qrcode = function() {
       // 8. Glowing ball trail (strong curve or high speed)
       if (state.phase === 'rolling' && state.ball && !state.ball.inGutter && state.ball.y < 1.05) {
         var bNow = state.ball;
-        var strongFx = Math.abs(bNow.spin || 0) >= 0.30 || state.activeItem === 'rocket' || state.activeItem === 'big';
+        var isHardBall = state.powerMode === 'hard';
+        var strongFx = isHardBall || Math.abs(bNow.spin || 0) >= 0.30 || state.activeItem === 'rocket' || state.activeItem === 'big';
         if (strongFx && !state.reducedMotion) {
           trail.push({ x: bNow.x, y: bNow.y, spin: bNow.spin || 0, life: 1.0 });
-          if (trail.length > 20) trail.shift();
-          if (bNow.y >= E.OIL_END_Y && Math.random() < 0.55) {
-            emitSpark(bNow.x, bNow.y, state.activeItem === 'rocket' ? '#38bdf8' : '#fde68a', 2);
+          if (trail.length > 22) trail.shift();
+          if ((isHardBall || bNow.y >= E.OIL_END_Y) && Math.random() < (isHardBall ? 0.75 : 0.55)) {
+            var sparkCol = state.activeItem === 'rocket' ? '#38bdf8' : (isHardBall ? '#fb923c' : '#fde68a');
+            emitSpark(bNow.x, bNow.y, sparkCol, isHardBall ? 3 : 2);
           }
         }
       } else if (state.phase !== 'rolling' && trail.length) {
@@ -4537,8 +4600,10 @@ var qrcode = function() {
           var tB = project(trail[ti].x, trail[ti].y);
           var frac = ti / trail.length;
           ctx.strokeStyle = state.activeItem === 'rocket'
-            ? ('rgba(56, 189, 248, ' + (frac * 0.65) + ')')
-            : ('rgba(251, 191, 36, ' + (frac * 0.55) + ')');
+            ? ('rgba(56, 189, 248, ' + (frac * 0.68) + ')')
+            : (state.powerMode === 'hard'
+              ? ('rgba(249, 115, 22, ' + (frac * 0.72) + ')')
+              : ('rgba(251, 191, 36, ' + (frac * 0.55) + ')'));
           ctx.lineWidth = Math.max(2, frac * 14 * tB.s);
           ctx.lineCap = 'round';
           ctx.beginPath();
@@ -4659,6 +4724,16 @@ var qrcode = function() {
           }
           ctx.restore();
         }
+      }
+
+      // 13. Original Bowler Character on approach (behind foul line, reacts to throw & result)
+      if (state.charState && !state.pinsetter) {
+        drawBowlerChar(ctx, state.charState, state.powerMode || 'normal', state.reducedMotion, now);
+      }
+
+      // 14. Real-time Power Gauge (shown during swipe/drag & right at release)
+      if (state.powerGauge && state.powerGauge.alpha > 0.02) {
+        drawPowerGauge(ctx, state.powerGauge);
       }
 
       // Golden impact flash overlay (subtle, disabled in reducedMotion)
@@ -4839,6 +4914,240 @@ var qrcode = function() {
       c.restore();
     }
 
+    function drawBowlerChar(c, cs, powerMode, reduced, now) {
+      if (!cs || !isFinite(cs.x)) return;
+      var ch = (Data.charById ? Data.charById(cs.charId) : null) || { id: 'bowler', fur: '#fde68a', ear: '#0284c7', jersey: '#0ea5e9', accent: '#e0f2fe' };
+      var mode = cs.mode || 'idle'; // 'idle' | 'windup' | 'throw' | 'rolling' | 'cheer' | 'sad'
+      var prog = isFinite(cs.progress) ? Math.max(0, Math.min(1, cs.progress)) : 0;
+      var t = (now || 0) * 0.001;
+
+      // Keep character positioned cleanly behind foul line; shift slightly aside & fade during rolling for clear view
+      var sideShift = mode === 'rolling' ? (cs.x >= 0 ? 0.24 : -0.24) : -0.14;
+      var charX = Math.max(-0.88, Math.min(0.88, cs.x + sideShift));
+      var charY = mode === 'throw' ? (-0.01 + prog * 0.03) : -0.045;
+      var p = project(charX, charY);
+      if (!isFinite(p.x) || !isFinite(p.y)) return;
+
+      var sc = Math.max(0.75, Math.min(1.25, H / 520)) * p.s;
+      var bob = reduced ? 0 : (
+        mode === 'cheer' ? -Math.abs(Math.sin(t * 11)) * 16 * sc :
+        mode === 'sad' ? 4 * sc :
+        mode === 'windup' ? 3 * sc :
+        Math.sin(t * 4.2) * 2.2 * sc
+      );
+      var alpha = mode === 'rolling' ? 0.42 : 0.96;
+
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(p.x, p.y + bob);
+      c.scale(sc, sc);
+
+      // Power aura during windup / hard throw
+      if ((mode === 'windup' || mode === 'throw') && !reduced) {
+        var auraCol = powerMode === 'hard' ? 'rgba(249,115,22,0.45)' : (powerMode === 'soft' ? 'rgba(52,211,153,0.38)' : 'rgba(56,189,248,0.36)');
+        c.fillStyle = auraCol;
+        c.beginPath();
+        c.ellipse(0, -24, 30 + (powerMode === 'hard' ? 6 : 0), 34, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // Ground shadow
+      c.fillStyle = 'rgba(2, 6, 23, 0.42)';
+      c.beginPath();
+      c.ellipse(0, 6, 20, 7, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Feet (bowling shoes)
+      var stepOff = mode === 'throw' ? prog * 6 : (mode === 'windup' ? -3 : 0);
+      c.fillStyle = '#1e293b';
+      c.beginPath();
+      c.ellipse(-8, 2 - stepOff * 0.5, 7, 4.5, 0, 0, Math.PI * 2);
+      c.ellipse(8, 2 + stepOff * 0.5, 7, 4.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#f8fafc';
+      c.fillRect(-13, 1 - stepOff * 0.5, 10, 2);
+      c.fillRect(3, 1 + stepOff * 0.5, 10, 2);
+
+      // Cute character tail (rear view detail!)
+      var wag = reduced ? 0 : Math.sin(t * (mode === 'cheer' ? 16 : 6)) * 5;
+      if (ch.id === 'konta' || ch.id === 'nyako' || ch.id === 'pochita') {
+        c.save();
+        c.strokeStyle = ch.fur;
+        c.lineWidth = ch.id === 'konta' ? 8 : 5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, -10);
+        c.quadraticCurveTo(14 + wag, -14, 16 + wag * 1.2, -24);
+        c.stroke();
+        if (ch.id === 'konta') {
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(16 + wag * 1.2, -24, 4, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      } else if (ch.id === 'mimi' || ch.id === 'fuusan') {
+        c.fillStyle = ch.id === 'mimi' ? '#ffffff' : ch.ear;
+        c.beginPath(); c.arc(0, -9, ch.id === 'mimi' ? 5.5 : 4.5, 0, Math.PI * 2); c.fill();
+      }
+
+      // Torso (bowling jersey, slight forward lean during windup/throw)
+      var lean = mode === 'windup' ? -0.10 : (mode === 'throw' ? 0.12 : (mode === 'sad' ? 0.16 : 0));
+      c.save();
+      c.rotate(lean);
+
+      c.fillStyle = ch.jersey;
+      roundRect(c, -16, -38, 32, 34, 12);
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.35)';
+      c.lineWidth = 1.5;
+      c.stroke();
+
+      // Jersey back stripe & collar
+      c.fillStyle = ch.accent || '#fef3c7';
+      c.fillRect(-14, -22, 28, 5);
+      c.fillStyle = 'rgba(15,23,42,0.35)';
+      c.fillRect(-10, -38, 20, 4);
+
+      // Left arm (balance / banzai)
+      c.save();
+      c.translate(-15, -31);
+      var lArmAng = mode === 'cheer' ? -2.45 : (mode === 'throw' ? 0.65 : (mode === 'windup' ? 0.45 : (mode === 'sad' ? 0.15 : 0.28)));
+      c.rotate(lArmAng);
+      c.fillStyle = ch.fur;
+      roundRect(c, -5, 0, 9, 20, 4.5);
+      c.fill();
+      c.restore();
+
+      // Right throwing arm (cradles -> swings back in windup -> swings forward-up in throw!)
+      c.save();
+      c.translate(15, -31);
+      var rArmAng = mode === 'cheer' ? 2.45 :
+        mode === 'windup' ? (-0.55 - (cs.windupAmt || 0.5) * 0.85) :
+        mode === 'throw' ? (-1.2 + prog * 2.95) :
+        mode === 'sad' ? -0.15 : -0.35;
+      c.rotate(rArmAng);
+      c.fillStyle = ch.fur;
+      roundRect(c, -4, 0, 9, 22, 4.5);
+      c.fill();
+      c.restore();
+
+      // Head (back / 3-quarter rear view with species-specific ears/cap)
+      var headY = mode === 'sad' ? -46 : -50;
+      c.save();
+      c.translate(0, headY);
+
+      if (ch.id === 'fuusan') {
+        // Round bear ears
+        c.fillStyle = ch.ear;
+        c.beginPath(); c.arc(-13, -11, 7, 0, Math.PI * 2); c.arc(13, -11, 7, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fde68a';
+        c.beginPath(); c.arc(-13, -11, 3.5, 0, Math.PI * 2); c.arc(13, -11, 3.5, 0, Math.PI * 2); c.fill();
+      } else if (ch.id === 'mimi') {
+        // Tall bunny ears
+        c.fillStyle = ch.fur;
+        c.beginPath(); c.ellipse(-8, -22, 5, 13, -0.15, 0, Math.PI * 2); c.ellipse(8, -22, 5, 13, 0.15, 0, Math.PI * 2); c.fill();
+        c.fillStyle = ch.ear;
+        c.beginPath(); c.ellipse(-8, -21, 2.5, 8.5, -0.15, 0, Math.PI * 2); c.ellipse(8, -21, 2.5, 8.5, 0.15, 0, Math.PI * 2); c.fill();
+      } else if (ch.id === 'nyako' || ch.id === 'konta') {
+        // Pointed cat / fox ears
+        c.fillStyle = ch.ear;
+        c.beginPath();
+        c.moveTo(-15, -6); c.lineTo(-10, -22); c.lineTo(-2, -12); c.closePath();
+        c.moveTo(15, -6); c.lineTo(10, -22); c.lineTo(2, -12); c.closePath();
+        c.fill();
+      } else if (ch.id === 'pochita') {
+        // Floppy puppy ears
+        c.fillStyle = ch.ear;
+        c.beginPath(); c.ellipse(-16, 1, 5.5, 11, 0.25, 0, Math.PI * 2); c.ellipse(16, 1, 5.5, 11, -0.25, 0, Math.PI * 2); c.fill();
+      } else if (ch.id === 'robomi') {
+        // Robot antenna
+        c.strokeStyle = '#38bdf8'; c.lineWidth = 2.5;
+        c.beginPath(); c.moveTo(0, -14); c.lineTo(0, -24); c.stroke();
+        c.fillStyle = '#fde047';
+        c.beginPath(); c.arc(0, -25, 3.5, 0, Math.PI * 2); c.fill();
+      }
+
+      // Main head sphere
+      c.fillStyle = ch.fur;
+      c.beginPath();
+      c.arc(0, 0, 15.5, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = 'rgba(15,23,42,0.35)';
+      c.lineWidth = 1.4;
+      c.stroke();
+
+      // Bowler cap for default bowler
+      if (ch.id === 'bowler') {
+        c.fillStyle = '#0284c7';
+        c.beginPath(); c.arc(0, -3, 16, Math.PI, 0); c.fill();
+        c.fillStyle = '#fde047';
+        c.fillRect(-15, -4, 30, 3.5);
+      } else if (ch.id === 'robomi') {
+        c.fillStyle = '#0284c7';
+        c.fillRect(-12, -5, 24, 6);
+      }
+
+      // Reaction sparkles / sweat drop
+      if (mode === 'cheer' && !reduced) {
+        c.fillStyle = '#fde047';
+        c.font = 'bold 14px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('✨', -22, -16);
+        c.fillText('🎉', 22, -16);
+      } else if (mode === 'sad') {
+        c.fillStyle = '#38bdf8';
+        c.beginPath();
+        c.arc(17, -6, 3.5, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      c.restore(); // head
+      c.restore(); // torso lean
+      c.restore(); // char root
+    }
+
+    function drawPowerGauge(c, pg) {
+      var val = isFinite(pg.value) ? Math.max(0, Math.min(1, pg.value)) : 0.5;
+      var alpha = isFinite(pg.alpha) ? Math.max(0, Math.min(1, pg.alpha)) : 0;
+      if (alpha <= 0.02) return;
+      var gx = W - 26;
+      var gh = Math.min(150, H * 0.34);
+      var gy = H * 0.50 - gh * 0.5;
+      var gw = 12;
+
+      c.save();
+      c.globalAlpha = alpha;
+      c.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      roundRect(c, gx - 4, gy - 18, gw + 8, gh + 36, 9);
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.22)';
+      c.lineWidth = 1.2;
+      c.stroke();
+
+      // Track
+      c.fillStyle = 'rgba(255,255,255,0.12)';
+      roundRect(c, gx, gy, gw, gh, 6);
+      c.fill();
+
+      // Fill gradient (emerald -> sky -> amber -> fiery red)
+      var fh = Math.max(6, gh * val);
+      var gGrad = c.createLinearGradient(0, gy + gh, 0, gy);
+      gGrad.addColorStop(0, '#34d399');
+      gGrad.addColorStop(0.45, '#38bdf8');
+      gGrad.addColorStop(0.78, '#fbbf24');
+      gGrad.addColorStop(1, '#ef4444');
+      c.fillStyle = gGrad;
+      roundRect(c, gx, gy + gh - fh, gw, fh, 6);
+      c.fill();
+
+      c.textAlign = 'center';
+      c.font = 'bold 10px system-ui, sans-serif';
+      c.fillStyle = val > 0.82 ? '#fb923c' : '#fde68a';
+      c.fillText(val > 0.85 ? '🔥' : '強', gx + gw * 0.5, gy - 6);
+      c.fillStyle = '#94a3b8';
+      c.fillText('弱', gx + gw * 0.5, gy + gh + 12);
+      c.restore();
+    }
+
     function roundRect(c, x, y, w, h, rad) {
       c.beginPath();
       c.moveTo(x + rad, y);
@@ -4967,6 +5276,9 @@ var qrcode = function() {
   var Q = new URLSearchParams(location.search);
   var selMode = 'classic'; // 'classic' | 'party'
   var selFrames = 10;      // 10 | 5
+  var selPower = 'normal'; // 'soft' | 'normal' | 'hard'
+  var selMyChar = 'bowler';
+  try { selMyChar = localStorage.getItem('fb_char') || 'bowler'; } catch (e) {}
   var reducedMotion = false;
   try {
     reducedMotion = localStorage.getItem('fb_reduced') === '1' ||
@@ -5104,6 +5416,8 @@ var qrcode = function() {
   var lastConfig = null;
   var ballX0 = 0;
   var spinSetting = 0; // -1.0 (左フック) .. 0 (直球) .. +1.0 (右スライス)
+  var charMotion = { mode: 'idle', startTs: 0, dur: 0, windupAmt: 0 };
+  var powerGauge = { value: 0.6, alpha: 0, holdUntil: 0 };
   var armedItem = null;
   var animState = null;
   var pinsetterState = null; // { mode: 'sweep'|'drop', startTs, dur, pins, resetRack, onDone }
@@ -5144,7 +5458,13 @@ var qrcode = function() {
     else if (streak === 2) { hl = '🔥 ターキー狙えるぞ！'; sub = 'ダブル達成！3連続なるか！？'; }
     else if (streak === 1) { hl = '✨ ダブルのチャンス！'; sub = 'いいリズム！ポケットを狙おう'; }
     else if (upCount < 10) { hl = '🎯 スペアチャンス！（残り' + upCount + '本）'; sub = '残りのピンを確実に仕留めよう！'; }
-    else if (Math.abs(spinSetting) >= 0.45) {
+    else if (selPower === 'hard') {
+      hl = '🔥 豪速モード！ピンを吹き飛ばせ！';
+      sub = '33〜40km/hの強烈ストレート＆爆発弾き！';
+    } else if (selPower === 'soft' && Math.abs(spinSetting) >= 0.25) {
+      hl = '🍃 ソフトカーブ職人モード！';
+      sub = 'ゆっくり転がって後半で大きくキレるよ！';
+    } else if (Math.abs(spinSetting) >= 0.45) {
       hl = spinSetting < 0 ? '🌀 強烈な左フックセット！' : '🌀 鋭い右スライスセット！';
       sub = '後半のドライゾーンでグイッと曲がるよ！';
     } else if (gInfo && gInfo.type === 'golden') {
@@ -5176,8 +5496,11 @@ var qrcode = function() {
     armedItem = null;
     ballX0 = 0;
     spinSetting = 0;
+    charMotion = { mode: 'idle', startTs: 0, dur: 0, windupAmt: 0 };
+    powerGauge = { value: 0.6, alpha: 0, holdUntil: 0 };
     $('posSlider').value = '0';
     syncSpinUI();
+    syncPowerUI();
     renderer.clearFx();
     netMode = modeFlag || 'local';
     mySeat = seatIdx != null ? seatIdx : 0;
@@ -5300,6 +5623,7 @@ var qrcode = function() {
     $('btnCenterPos').disabled = !canAct;
     $('spinSlider').disabled = !canAct;
     $('btnResetSpin').disabled = !canAct;
+    $('powerRow').querySelectorAll('.pow-btn').forEach(function (b) { b.disabled = !canAct; });
     if (!animState && !pinsetterState) updateAimMonitor();
     if (animState) {
       $('stageHint').classList.add('hide');
@@ -5343,6 +5667,7 @@ var qrcode = function() {
       angle: clamp(Number(rawParams.angle) || 0, -0.30, 0.30),
       speed: clamp(Number(rawParams.speed) || 0.78, 0.38, 1.0),
       spin: clamp(Number(rawParams.spin) || 0, -1.0, 1.0),
+      powerMode: (rawParams.powerMode && Data.POWER_MODES[rawParams.powerMode]) ? rawParams.powerMode : 'normal',
       item: rawParams.item || null
     };
 
@@ -5360,15 +5685,24 @@ var qrcode = function() {
     Snd.startRoll(result.params.speed);
 
     var curveTxt = spinLabelText(result.params.spin);
+    var pModeInfo = Data.POWER_MODES[result.params.powerMode] || Data.POWER_MODES.normal;
     monitorState = {
       emoji: pBefore.emoji || '🐻',
-      headline: Math.abs(result.params.spin) >= 0.35 ? '🌀 ナイスカーブ！' : '🎳 いい球だ！',
-      subline: result.sim.speedKmh + ' km/h｜' + curveTxt
+      headline: result.params.powerMode === 'hard' ? '🔥 豪速ショット！！' : (Math.abs(result.params.spin) >= 0.35 ? '🌀 ナイスカーブ！' : '🎳 いい球だ！'),
+      subline: result.sim.speedKmh + ' km/h（' + pModeInfo.name + '）｜' + curveTxt
+    };
+    charMotion = { mode: 'throw', startTs: performance.now(), dur: 260, windupAmt: 1 };
+    powerGauge = {
+      value: clamp((result.sim.speedKmh - 16) / 26, 0.12, 1.0),
+      alpha: 1.0,
+      holdUntil: performance.now() + 900
     };
 
     animState = {
       result: result,
       paletteIdx: palBefore,
+      charId: pBefore.charId || 'bowler',
+      powerMode: result.params.powerMode || 'normal',
       gimmick: gBefore,
       activeItem: result.params.item,
       frameIdx: 0,
@@ -5395,6 +5729,7 @@ var qrcode = function() {
     if (res.doubleBonus > 0) { subParts.push('✨ ダブルスコア +' + res.doubleBonus + '点！'); }
 
     if (res.isStrike) {
+      charMotion = { mode: 'cheer', startTs: performance.now(), dur: 1100, windupAmt: 0 };
       Snd.strike(res.strikeStreak);
       if (!reducedMotion) {
         flashAlpha = 1.0;
@@ -5408,12 +5743,14 @@ var qrcode = function() {
       };
       showCutin(res.callout, subParts.join(' '), true, true);
     } else if (res.isSpare) {
+      charMotion = { mode: 'cheer', startTs: performance.now(), dur: 950, windupAmt: 0 };
       Snd.spare();
       if (!reducedMotion) renderer.addShockwave(0, 0.84, '#38bdf8', false);
       monitorState = { emoji: '🐻', headline: '👏 ナイススペア！', subline: res.sim.speedKmh + ' km/h｜完璧なカバー！' };
       showCutin(res.callout, subParts.join(' '), true, false);
     } else if (res.gutter) {
-      monitorState = { emoji: '🐻', headline: '💦 あっ、ガター！', subline: '次はカーブか立ち位置を調整しよう' };
+      charMotion = { mode: 'sad', startTs: performance.now(), dur: 950, windupAmt: 0 };
+      monitorState = { emoji: '😅', headline: '💦 あっ、ガター！', subline: '次はカーブか立ち位置を調整しよう' };
       showCutin('GUTTER...', subParts.join(' '), false, false);
     } else {
       monitorState = { emoji: '🐻', headline: res.pinsDown + '本倒した！', subline: res.sim.speedKmh + ' km/h｜' + spinLabelText(res.params.spin) };
@@ -5464,8 +5801,12 @@ var qrcode = function() {
       var thr = E.chooseCpuThrow(cp.cpu, G.standing, E.currentGimmick(G), cp.items, rng);
       ballX0 = thr.x0;
       $('posSlider').value = String(Math.round(ballX0 * 100));
-      commitThrow(thr);
-    }, reducedMotion ? 320 : 820);
+      charMotion = { mode: 'windup', startTs: performance.now(), dur: 300, windupAmt: 0.85 };
+      cpuTimer = setTimeout(function () {
+        if (!G || G.phase === 'end' || animState) return;
+        commitThrow(thr);
+      }, reducedMotion ? 80 : 300);
+    }, reducedMotion ? 240 : 540);
   }
 
   /* ===== Results Screen ===== */
@@ -5516,9 +5857,15 @@ var qrcode = function() {
     if (!G || $('sPlay').classList.contains('hide')) return;
     renderer.resize();
 
-    // Decay flash & shake smoothly
+    // Decay flash, shake & power gauge smoothly
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.055);
     if (shakeMag > 0) shakeMag = Math.max(0, shakeMag * 0.84 - 0.15);
+    if (powerGauge.alpha > 0 && now > powerGauge.holdUntil) {
+      powerGauge.alpha = Math.max(0, powerGauge.alpha - 0.06);
+    }
+    if ((charMotion.mode === 'cheer' || charMotion.mode === 'sad') && now - charMotion.startTs > charMotion.dur) {
+      charMotion = { mode: 'idle', startTs: now, dur: 0, windupAmt: 0 };
+    }
 
     if (animState) {
       if (now < animState.hitStopUntil) {
@@ -5536,7 +5883,7 @@ var qrcode = function() {
             var ev = evs[animState.soundIdx++];
             if (ev.kind === 'pin') {
               animState.pinHitCount++;
-              Snd.pinHit(ev.intensity, animState.pinHitCount);
+              Snd.pinHit(ev.intensity, animState.pinHitCount, animState.powerMode === 'hard');
               if (!reducedMotion && ev.x != null) renderer.emitSpark(ev.x, ev.y, '#fde68a', 3);
               if (!animState.impactTriggered) {
                 animState.impactTriggered = true;
@@ -5612,9 +5959,18 @@ var qrcode = function() {
         ballX0: ballX0,
         spinSetting: spinSetting,
         paletteIdx: animState.paletteIdx,
+        powerMode: animState.powerMode,
         activeItem: animState.activeItem,
         gimmick: animState.gimmick,
         monitor: monitorState,
+        powerGauge: powerGauge,
+        charState: (function () {
+          var el = now - charMotion.startTs;
+          if (charMotion.mode === 'throw' && el < charMotion.dur) {
+            return { charId: animState.charId, x: animState.result.params.x0, mode: 'throw', progress: el / charMotion.dur };
+          }
+          return { charId: animState.charId, x: animState.result.params.x0, mode: 'rolling', progress: 1 };
+        })(),
         camZoom: camZoom,
         shakeX: sx,
         shakeY: sy,
@@ -5659,9 +6015,18 @@ var qrcode = function() {
         spinSetting: spinSetting,
         aimPreview: aimPreview,
         paletteIdx: curP ? curP.paletteIdx : 0,
+        powerMode: selPower,
         activeItem: armedItem,
         gimmick: E.currentGimmick(G),
         monitor: monitorState,
+        powerGauge: powerGauge,
+        charState: {
+          charId: curP ? (curP.charId || 'bowler') : 'bowler',
+          x: ballX0,
+          mode: charMotion.mode,
+          progress: charMotion.dur > 0 ? clamp((now - charMotion.startTs) / charMotion.dur, 0, 1) : 0,
+          windupAmt: charMotion.windupAmt || 0
+        },
         camZoom: camZoom,
         shakeX: sx,
         shakeY: sy,
@@ -5706,6 +6071,7 @@ var qrcode = function() {
       angle: Math.round(angle * 1000) / 1000,
       speed: Math.round(speed * 1000) / 1000,
       spin: Math.round(spin * 1000) / 1000,
+      powerMode: selPower,
       item: armedItem
     };
   }
@@ -5747,6 +6113,14 @@ var qrcode = function() {
       aimPreview = null;
     } else if (drag.mode === 'swipe') {
       aimPreview = computeSwipeParams(drag.pts);
+      var wAmt = clamp(dy / 160, 0.2, 1.0);
+      charMotion = { mode: 'windup', startTs: now, dur: 0, windupAmt: wAmt };
+      var pBase = selPower === 'hard' ? 0.78 : (selPower === 'soft' ? 0.22 : 0.48);
+      powerGauge = {
+        value: clamp(pBase + (aimPreview ? (aimPreview.speed - 0.5) * 0.45 : wAmt * 0.25), 0.12, 1.0),
+        alpha: 1.0,
+        holdUntil: now + 300
+      };
     }
   });
 
@@ -5758,11 +6132,12 @@ var qrcode = function() {
     var m = drag.mode;
     drag = null;
     aimPreview = null;
-    if (canceled) return;
+    if (canceled) { charMotion = { mode: 'idle', startTs: performance.now(), dur: 0, windupAmt: 0 }; return; }
     if (m === 'swipe') {
       var params = computeSwipeParams(pts);
-      if (params) commitThrow(params);
+      if (params) { commitThrow(params); return; }
     }
+    charMotion = { mode: 'idle', startTs: performance.now(), dur: 0, windupAmt: 0 };
   }
   canvas.addEventListener('pointerup', function (e) { endDrag(e, false); });
   canvas.addEventListener('pointercancel', function (e) { endDrag(e, true); });
@@ -5809,12 +6184,44 @@ var qrcode = function() {
     updateHighScoreView();
   };
 
+  function syncPowerUI() {
+    $('powerRow').querySelectorAll('.pow-btn').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.power === selPower);
+    });
+  }
+  $('powerRow').querySelectorAll('.pow-btn').forEach(function (b) {
+    b.onclick = function () {
+      if (!isMyTurn()) return;
+      Snd.unlock(); Snd.click();
+      selPower = b.dataset.power;
+      syncPowerUI();
+      updateAimMonitor();
+      var pVal = selPower === 'hard' ? 0.92 : (selPower === 'soft' ? 0.28 : 0.60);
+      powerGauge = { value: pVal, alpha: 1.0, holdUntil: performance.now() + 750 };
+    };
+  });
+
+  function renderMyCharStrip() {
+    $('myCharStrip').innerHTML = Data.ALL_CHARS.map(function (c) {
+      return '<button type="button" class="char-pill' + (selMyChar === c.id ? ' on' : '') + '" data-mychar="' + c.id + '">' + c.emoji + ' ' + c.name + '</button>';
+    }).join('');
+    $('myCharStrip').querySelectorAll('[data-mychar]').forEach(function (b) {
+      b.onclick = function () {
+        Snd.click();
+        selMyChar = b.dataset.mychar;
+        try { localStorage.setItem('fb_char', selMyChar); } catch (e) {}
+        renderMyCharStrip();
+      };
+    });
+  }
+
   $('btnSolo').onclick = function () {
     Snd.unlock(); Snd.click();
+    var mc = Data.charById(selMyChar);
     startGame({
       mode: selMode,
       totalFrames: selFrames,
-      players: [{ name: 'あなた', emoji: '🎳' }]
+      players: [{ name: 'あなた', emoji: mc.emoji, charId: mc.id }]
     }, 'local', 0);
   };
 
@@ -5834,10 +6241,11 @@ var qrcode = function() {
   $('btnCpuStart').onclick = function () {
     Snd.unlock(); Snd.click();
     var myNm = ($('cpuMyName').value || '').trim() || 'あなた';
-    var players = [{ name: myNm, emoji: '🎳', cpu: null }];
+    var mc = Data.charById(selMyChar);
+    var players = [{ name: myNm, emoji: mc.emoji, charId: mc.id, cpu: null }];
     cpuSeats.forEach(function (s) {
       var ch = Data.CHARS[s.ch] || Data.CHARS[0];
-      players.push({ name: ch.name, emoji: ch.emoji, color: ch.ball, cpu: s.lv });
+      players.push({ name: ch.name, emoji: ch.emoji, charId: ch.id, color: ch.ball, cpu: s.lv });
     });
     startGame({ mode: selMode, totalFrames: selFrames, players: players }, 'local', 0);
   };
@@ -6154,6 +6562,7 @@ var qrcode = function() {
   }
 
   /* ===== Init ===== */
+  renderMyCharStrip();
   renderCpuSeats();
   renderLocalSeats();
   applyMotionClass();
@@ -6187,6 +6596,10 @@ var qrcode = function() {
       syncSpinUI();
       updateAimMonitor();
     },
+    setPower: function (p) {
+      if (Data.POWER_MODES[p]) { selPower = p; syncPowerUI(); updateAimMonitor(); }
+    },
+    get charMotion() { return charMotion; },
     finishNow: function () {
       if (animState) finishThrowAnimation(true);
       pinsetterState = null;
