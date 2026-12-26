@@ -8,9 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8E%B3%3C/text%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#0f172a;--bg2:#1e293b;--card:#1e293b;--card2:#273449;--line:rgba(255,255,255,.12);
+  --bg:#070c1d;--bg2:#131d36;--card:rgba(24,35,62,.92);--card2:rgba(36,50,82,.94);--line:rgba(148,163,184,.18);
   --tx:#f8fafc;--mut:#cbd5e1;--acc:#f59e0b;--acc2:#fbbf24;--ok:#10b981;--pink:#ec4899;--sky:#38bdf8;--bad:#ef4444;
-  --rad:14px;--tap:44px;
+  --rad:15px;--tap:44px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{
@@ -41,10 +41,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 /* Title / Setup */
 .hero{
-  text-align:center;padding:14px 12px 10px;
-  background:linear-gradient(145deg,#1e1b4b,#1e293b 55%,#312e81);
-  border:1px solid rgba(251,191,36,.35);border-radius:18px;
-  box-shadow:0 10px 28px rgba(0,0,0,.35);margin-bottom:12px;
+  text-align:center;padding:16px 14px 12px;
+  background:radial-gradient(circle at 50% 0%,rgba(251,191,36,.20),transparent 62%),linear-gradient(155deg,#1e1b4b,#111a38 52%,#2e1065);
+  border:1px solid rgba(251,191,36,.48);border-radius:20px;
+  box-shadow:0 14px 36px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16);margin-bottom:12px;
 }
 .hero-brand{font-size:12px;color:var(--acc2);letter-spacing:.08em;font-weight:700}
 .hero h1{margin:4px 0 4px;font-size:clamp(24px,6vw,32px);line-height:1.15;color:#fff}
@@ -59,6 +59,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--rad);
   padding:12px;margin-bottom:10px;
+  box-shadow:0 6px 20px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.07);
 }
 .card-title{font-size:13px;font-weight:800;color:var(--acc2);margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -141,7 +142,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 /* Top bar */
 .topbar{
   display:flex;align-items:center;justify-content:space-between;gap:6px;
-  padding:4px 8px;background:#131c31;border-bottom:1px solid var(--line);
+  padding:4px 8px;background:linear-gradient(180deg,#16203c,#0f172e);border-bottom:1px solid rgba(251,191,36,.22);
   min-height:48px;flex-shrink:0;
 }
 .turn-pill{
@@ -232,9 +233,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 /* Bottom Controls Dock */
 .dock{
-  background:#131c31;border-top:1px solid var(--line);
+  background:linear-gradient(180deg,#141e38,#0c1326);border-top:1px solid rgba(251,191,36,.22);
   padding:5px 8px;flex-shrink:0;
   display:flex;flex-direction:column;gap:4px;
+  box-shadow:0 -8px 24px rgba(0,0,0,.35);
 }
 .power-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
 .pow-btn{
@@ -249,11 +251,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .char-strip{display:flex;gap:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
 .char-strip::-webkit-scrollbar{display:none}
 .char-pill{
-  flex:0 0 auto;min-height:44px;padding:6px 10px;border-radius:10px;
-  background:var(--card2);border:2px solid transparent;font-size:12px;color:var(--mut);
-  white-space:nowrap;
+  flex:0 0 auto;min-height:44px;padding:5px 10px 5px 6px;border-radius:12px;
+  background:var(--card2);border:2px solid rgba(255,255,255,.08);font-size:12px;color:var(--mut);
+  white-space:nowrap;display:inline-flex;align-items:center;gap:6px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
 }
-.char-pill.on{background:rgba(245,158,11,.22);border-color:var(--acc);color:#fff}
+.char-pill.on{background:linear-gradient(135deg,rgba(245,158,11,.28),rgba(234,88,12,.20));border-color:var(--acc2);color:#fff;box-shadow:0 0 14px rgba(245,158,11,.32)}
+.char-av{width:26px;height:26px;border-radius:50%;display:block;flex-shrink:0}
 .items-row{
   display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
   scrollbar-width:none;
@@ -3391,6 +3395,8 @@ var qrcode = function() {
       if (pins[mi].alive) { magX += pins[mi].x; magN++; }
     }
     if (magN > 0) magX /= magN;
+    var flatPen = 0;
+    var isFullRack = (magN === 10);
 
     for (var step = 0; step < maxSteps; step++) {
       // 1. Ball forces (Oil -> Dry 2-stage hook)
@@ -3443,7 +3449,8 @@ var qrcode = function() {
       }
 
       // 3. Ball vs Pin collisions (lively 3D-feel loft & scatter, scaled by powerMode)
-      var cheerBoost = (isCheer ? 1.24 : 1.0) * pProf.pinBoost;
+      var flatBoostScale = (flatPen > 0 && pProf.id === 'hard') ? Math.max(0.72, 1 - 0.35 * flatPen) : 1.0;
+      var cheerBoost = (isCheer ? 1.24 : 1.0) * pProf.pinBoost * flatBoostScale;
       // ど真ん中ストレート判定：1投につき1回だけ、最初にボールが触れたピンで判定する
       // （noseSplit > 0 のあいだ、ピンは左右へ真っ二つに割れ、真ん中を突き抜けたピンはコーナーへ届きにくい）
       var colRadius = ball.r + R_PIN * (isCheer ? 1.16 : 1.0);
@@ -3470,26 +3477,37 @@ var qrcode = function() {
               var pinPush = (jImp / 1.0) * 1.22 * cheerBoost;
               if (!firstPinTouched) {
                 firstPinTouched = true;
-                var straightIn = Math.abs(ball.vx) < Math.abs(ball.vy) * NOSE_ANGLE;
-                var centered = pIdx === 0 && Math.abs(pin.x - ball.x) < NOSE_OFFSET;
-                if (straightIn && centered && item !== 'big' && item !== 'rocket' && item !== 'cheer') {
-                  noseSplit = pProf.id === 'hard' ? 1.35 : (pProf.id === 'soft' ? 0.7 : 0.85);
+                if (isFullRack && item !== 'big' && item !== 'rocket' && item !== 'cheer') {
+                  var vySafe = Math.max(0.15, Math.abs(ball.vy));
+                  var inwardAng = (ball.x >= 0 ? -ball.vx : ball.vx) / vySafe;
+                  var inwardSpin = (ball.x >= 0 ? -effSpin : effSpin);
+                  // Curved pocket drive: inward entry angle + inward spin (hook/slice)
+                  var drive = clamp((Math.max(0, inwardAng) / 0.11) * 0.60 + (Math.max(0, inwardSpin) / 0.3) * 0.40, 0, 1);
+                  var flatness = clamp(1 - drive / 0.55, 0, 1);
+                  if (flatness > 0) {
+                    var absBx = Math.abs(ball.x);
+                    var centerT = clamp(1 - absBx / 0.16, 0, 1);
+                    var pScale = pProf.id === 'hard' ? 1 : (pProf.id === 'soft' ? 0.46 : 0.62);
+                    noseSplit = pScale * flatness * centerT;
+                    flatPen = flatness * (pProf.id === 'hard' ? 1.2 : (pProf.id === 'soft' ? 0.48 : 0.58));
+                  }
                 }
               }
+              var spreadScale = 1;
               if (noseSplit > 0) {
-                // 正面衝突：ピンは前後方向へ押され、横方向の散らばりを抑える
-                pin.vx += nx * pinPush * Math.max(0.15, 1 - 0.55 * noseSplit);
-                pin.vy += ny * pinPush;
-              } else {
-                pin.vx += nx * pinPush;
-                pin.vy += ny * pinPush;
+                spreadScale = Math.max(0.28, 1 - 0.46 * noseSplit);
+              } else if (flatPen > 0) {
+                spreadScale = Math.max(0.40, 1 - 0.37 * flatPen);
               }
-              // Off-center hit + hook spin adds extra energetic pin whip
+              pin.vx += nx * pinPush * spreadScale;
+              pin.vy += ny * pinPush * (flatPen > 0 ? Math.max(0.84, 1 - 0.03 * flatPen) : 1);
               var cross = nx * ball.vy - ny * ball.vx;
-              pin.vx += -ny * cross * 0.25 + effSpin * 0.12;
-              pin.vy += nx * cross * 0.25;
+              var whipScale = flatPen > 0 ? Math.max(0.25, 1 - 0.62 * flatPen) : 1;
+              pin.vx += (-ny * cross * 0.25 + effSpin * 0.12) * whipScale;
+              pin.vy += nx * cross * 0.25 * whipScale;
 
-              ball.vx -= nx * (jImp / mBall) * 0.58;
+              var deflMult = flatPen > 0 ? (0.58 + 1.04 * flatPen) : 0.58;
+              ball.vx -= nx * (jImp / mBall) * deflMult;
               ball.vy -= ny * (jImp / mBall) * 0.38;
 
               if (!pin.knocked) {
@@ -3507,8 +3525,8 @@ var qrcode = function() {
       }
 
       // 4. Pin movement & Pin-Pin chain collisions + kickback/backwall messengers
-      var pinMoveThreshold = isCheer ? 0.15 : 0.21;
-      var pinColDist = R_PIN * (isCheer ? 2.28 : 2.12);
+      var pinMoveThreshold = isCheer ? 0.15 : (0.21 + 0.12 * flatPen);
+      var pinColDist = R_PIN * (isCheer ? 2.28 : Math.max(1.70, 2.12 - 0.11 * flatPen));
 
       for (var i1 = 0; i1 < 10; i1++) {
         var a = pins[i1];
@@ -3530,15 +3548,15 @@ var qrcode = function() {
         // Side kickbacks (bounce flying pins back into pin deck)
         if (a.x < -GUTTER_RAIL) {
           a.x = -GUTTER_RAIL;
-          a.vx = Math.abs(a.vx) * 0.68;
+          a.vx = Math.abs(a.vx) * (flatPen > 0 ? Math.max(0.22, 0.68 - 0.42 * flatPen) : 0.68);
         } else if (a.x > GUTTER_RAIL) {
           a.x = GUTTER_RAIL;
-          a.vx = -Math.abs(a.vx) * 0.68;
+          a.vx = -Math.abs(a.vx) * (flatPen > 0 ? Math.max(0.22, 0.68 - 0.42 * flatPen) : 0.68);
         }
         // Back pit curtain rebound (messenger pin bounce)
         if (a.y > 1.04) {
           a.y = 1.04;
-          a.vy = -Math.abs(a.vy) * 0.45;
+          a.vy = -Math.abs(a.vy) * (flatPen > 0 ? Math.max(0.12, 0.45 - 0.30 * flatPen) : 0.45);
         }
       }
 
@@ -3566,11 +3584,11 @@ var qrcode = function() {
             var pry = pA.vy - pB.vy;
             var pvn = prx * pnx + pry * pny;
             if (pvn > 0) {
-              var imp = pvn * 0.96 * cheerBoost;
+              var imp = pvn * 0.96 * cheerBoost * (flatPen > 0 ? Math.max(0.56, 1 - 0.18 * flatPen) : 1);
               var latKeep = 1;
-              if (noseSplit > 0) {
-                // 横方向へ渡る力を弱め、前後方向は保つ → 端のピン（4・6・7・10番）が残りやすい
-                latKeep = 1 - 0.74 * Math.min(2, noseSplit) * Math.min(1, Math.abs(pnx) * 1.6);
+              if (noseSplit > 0 || flatPen > 0) {
+                var latCut = Math.max(noseSplit * 0.65, flatPen * 0.67);
+                latKeep = Math.max(0.14, 1 - latCut * Math.min(1, Math.abs(pnx) * 1.55));
               }
               pA.vx -= pnx * imp * 0.56 * latKeep;
               pA.vy -= pny * imp * 0.56;
@@ -4232,7 +4250,362 @@ var qrcode = function() {
     };
   })();
 
-  /* ===== Perspective Projection & v2 Bowling Alley Renderer ===== */
+
+  function roundRect(c, x, y, w, h, rad) {
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rad);
+    c.lineTo(x + w, y + h - rad);
+    c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    c.lineTo(x + rad, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rad);
+    c.lineTo(x, y + rad);
+    c.quadraticCurveTo(x, y, x + rad, y);
+    c.closePath();
+  }
+
+  /* ===== Shared Illustrated Character Portrait (Monitor & Title Picker, 7 Characters) ===== */
+  function shadeHex(hex, amt) {
+    if (!hex || hex[0] !== '#' || hex.length < 7) return hex || '#94a3b8';
+    var n = parseInt(hex.slice(1, 7), 16);
+    var r = Math.max(0, Math.min(255, ((n >> 16) & 255) + amt));
+    var g = Math.max(0, Math.min(255, ((n >> 8) & 255) + amt));
+    var b = Math.max(0, Math.min(255, (n & 255) + amt));
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
+
+  function drawCharFaceFeatures(c, ch, r, mood) {
+    var ink = '#1e1b4b';
+    var id = ch.id || 'bowler';
+
+    if (id === 'robomi') {
+      // Glowing curved LED visor
+      var vg = c.createLinearGradient(-r * 0.72, -r * 0.18, r * 0.72, r * 0.25);
+      vg.addColorStop(0, '#0f172a');
+      vg.addColorStop(0.5, '#1e3a8a');
+      vg.addColorStop(1, '#0f172a');
+      c.fillStyle = vg;
+      roundRect(c, -r * 0.70, -r * 0.26, r * 1.40, r * 0.52, r * 0.24);
+      c.fill();
+      c.strokeStyle = '#38bdf8';
+      c.lineWidth = Math.max(1, r * 0.08);
+      c.stroke();
+
+      // LED eyes
+      c.strokeStyle = mood === 'sad' ? '#93c5fd' : '#7dd3fc';
+      c.fillStyle = '#7dd3fc';
+      c.lineWidth = Math.max(1.4, r * 0.11);
+      c.lineCap = 'round';
+      if (mood === 'happy') {
+        c.beginPath();
+        c.arc(-r * 0.28, r * 0.04, r * 0.16, Math.PI * 1.15, Math.PI * 1.85);
+        c.stroke();
+        c.beginPath();
+        c.arc(r * 0.28, r * 0.04, r * 0.16, Math.PI * 1.15, Math.PI * 1.85);
+        c.stroke();
+      } else if (mood === 'sad') {
+        c.beginPath();
+        c.moveTo(-r * 0.42, -r * 0.04); c.lineTo(-r * 0.16, r * 0.06);
+        c.moveTo(r * 0.42, -r * 0.04); c.lineTo(r * 0.16, r * 0.06);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.arc(-r * 0.28, 0, r * 0.12, 0, Math.PI * 2);
+        c.arc(r * 0.28, 0, r * 0.12, 0, Math.PI * 2);
+        c.fill();
+      }
+      return;
+    }
+
+    // Muzzle / cheeks for animal characters
+    if (id === 'fuusan' || id === 'pochita' || id === 'konta') {
+      c.fillStyle = id === 'konta' ? '#fff7ed' : '#fef3c7';
+      c.beginPath();
+      c.ellipse(0, r * 0.26, r * 0.42, r * 0.30, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Rosy cheeks
+    c.fillStyle = 'rgba(244, 114, 182, 0.36)';
+    c.beginPath();
+    c.ellipse(-r * 0.44, r * 0.16, r * 0.16, r * 0.10, 0, 0, Math.PI * 2);
+    c.ellipse(r * 0.44, r * 0.16, r * 0.16, r * 0.10, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Eyes
+    c.strokeStyle = ink;
+    c.fillStyle = ink;
+    c.lineWidth = Math.max(1.3, r * 0.10);
+    c.lineCap = 'round';
+    if (mood === 'happy') {
+      c.beginPath();
+      c.arc(-r * 0.30, -r * 0.02, r * 0.15, Math.PI * 1.12, Math.PI * 1.88);
+      c.stroke();
+      c.beginPath();
+      c.arc(r * 0.30, -r * 0.02, r * 0.15, Math.PI * 1.12, Math.PI * 1.88);
+      c.stroke();
+    } else if (mood === 'sad') {
+      c.beginPath();
+      c.moveTo(-r * 0.42, -r * 0.08); c.lineTo(-r * 0.18, r * 0.02);
+      c.moveTo(r * 0.42, -r * 0.08); c.lineTo(r * 0.18, r * 0.02);
+      c.stroke();
+    } else {
+      c.beginPath();
+      c.arc(-r * 0.30, -r * 0.06, r * 0.11, 0, Math.PI * 2);
+      c.arc(r * 0.30, -r * 0.06, r * 0.11, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(-r * 0.33, -r * 0.10, r * 0.04, 0, Math.PI * 2);
+      c.arc(r * 0.27, -r * 0.10, r * 0.04, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Nose & mouth
+    if (id !== 'bowler') {
+      c.fillStyle = id === 'mimi' ? '#f472b6' : ink;
+      c.beginPath();
+      c.ellipse(0, r * 0.14, r * 0.11, r * 0.075, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    c.strokeStyle = ink;
+    c.lineWidth = Math.max(1.2, r * 0.085);
+    if (mood === 'happy') {
+      c.fillStyle = '#fb7185';
+      c.beginPath();
+      c.arc(0, r * 0.25, r * 0.18, 0, Math.PI);
+      c.fill();
+      c.stroke();
+    } else if (mood === 'sad') {
+      c.beginPath();
+      c.arc(0, r * 0.40, r * 0.15, Math.PI * 1.15, Math.PI * 1.85);
+      c.stroke();
+    } else if (id === 'nyako') {
+      c.beginPath();
+      c.arc(-r * 0.10, r * 0.26, r * 0.10, 0, Math.PI * 0.9);
+      c.arc(r * 0.10, r * 0.26, r * 0.10, Math.PI * 0.1, Math.PI);
+      c.stroke();
+    } else {
+      c.beginPath();
+      c.arc(0, r * 0.22, r * 0.16, 0.15 * Math.PI, 0.85 * Math.PI);
+      c.stroke();
+    }
+  }
+
+  function drawCharHeadDecor(c, ch, r, sway, frontView) {
+    var ink = '#1e1b4b';
+    var lw = Math.max(1.1, r * 0.095);
+    var id = ch.id || 'bowler';
+    var sw = sway || 0;
+
+    // Ears / Antenna behind head
+    if (id === 'fuusan') {
+      for (var s = -1; s <= 1; s += 2) {
+        c.save();
+        c.translate(s * r * 0.78, -r * 0.68);
+        c.rotate(s * sw * 0.04);
+        var eg = c.createRadialGradient(-r * 0.08, -r * 0.08, r * 0.05, 0, 0, r * 0.44);
+        eg.addColorStop(0, shadeHex(ch.fur, 28));
+        eg.addColorStop(1, ch.ear || '#78350f');
+        c.fillStyle = eg;
+        c.beginPath(); c.arc(0, 0, r * 0.42, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = ink; c.lineWidth = lw; c.stroke();
+        c.fillStyle = '#fde68a';
+        c.beginPath(); c.arc(0, r * 0.03, r * 0.22, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+    } else if (id === 'mimi') {
+      for (var s2 = -1; s2 <= 1; s2 += 2) {
+        c.save();
+        c.translate(s2 * r * 0.44, -r * 0.76);
+        c.rotate(s2 * (0.16 + sw * 0.06));
+        var bg = c.createLinearGradient(0, -r * 1.15, 0, r * 0.1);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(1, '#e2e8f0');
+        c.fillStyle = bg;
+        c.beginPath(); c.ellipse(0, -r * 0.48, r * 0.28, r * 0.72, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = ink; c.lineWidth = lw; c.stroke();
+        c.fillStyle = '#f9a8d4';
+        c.beginPath(); c.ellipse(0, -r * 0.46, r * 0.14, r * 0.46, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+      // Cute pink bow on left ear base
+      c.save();
+      c.translate(-r * 0.42, -r * 0.80);
+      c.fillStyle = '#ec4899';
+      c.beginPath();
+      c.ellipse(-r * 0.16, 0, r * 0.16, r * 0.10, -0.3, 0, Math.PI * 2);
+      c.ellipse(r * 0.16, 0, r * 0.16, r * 0.10, 0.3, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = ink; c.lineWidth = lw * 0.7; c.stroke();
+      c.fillStyle = '#fce7f3';
+      c.beginPath(); c.arc(0, 0, r * 0.08, 0, Math.PI * 2); c.fill();
+      c.restore();
+    } else if (id === 'nyako' || id === 'konta') {
+      for (var s3 = -1; s3 <= 1; s3 += 2) {
+        c.save();
+        c.rotate(s3 * sw * 0.03);
+        c.fillStyle = id === 'konta' ? '#ea580c' : ch.fur;
+        c.beginPath();
+        c.moveTo(s3 * r * 0.86, -r * 0.28);
+        c.lineTo(s3 * r * 0.62, -r * 1.28);
+        c.lineTo(s3 * r * 0.10, -r * 0.74);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = ink; c.lineWidth = lw; c.stroke();
+        // Inner ear
+        c.fillStyle = id === 'konta' ? '#fef3c7' : '#f5d0fe';
+        c.beginPath();
+        c.moveTo(s3 * r * 0.72, -r * 0.42);
+        c.lineTo(s3 * r * 0.58, -r * 1.02);
+        c.lineTo(s3 * r * 0.25, -r * 0.68);
+        c.closePath();
+        c.fill();
+        if (id === 'konta') {
+          c.fillStyle = '#431407';
+          c.beginPath();
+          c.moveTo(s3 * r * 0.69, -r * 1.02);
+          c.lineTo(s3 * r * 0.62, -r * 1.28);
+          c.lineTo(s3 * r * 0.48, -r * 1.06);
+          c.closePath();
+          c.fill();
+        }
+        c.restore();
+      }
+    } else if (id === 'pochita') {
+      for (var s4 = -1; s4 <= 1; s4 += 2) {
+        c.save();
+        c.translate(s4 * r * 0.92, -r * 0.05);
+        c.rotate(s4 * (-0.22 + sw * 0.06));
+        var pg = c.createLinearGradient(0, -r * 0.6, 0, r * 0.7);
+        pg.addColorStop(0, shadeHex(ch.ear, 25));
+        pg.addColorStop(1, ch.ear || '#78350f');
+        c.fillStyle = pg;
+        c.beginPath(); c.ellipse(0, r * 0.16, r * 0.34, r * 0.68, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = ink; c.lineWidth = lw; c.stroke();
+        c.restore();
+      }
+    } else if (id === 'robomi') {
+      // Metallic side ear pods
+      c.fillStyle = '#0284c7';
+      roundRect(c, -r * 1.12, -r * 0.32, r * 0.24, r * 0.64, r * 0.10);
+      c.fill(); c.strokeStyle = ink; c.lineWidth = lw * 0.85; c.stroke();
+      roundRect(c, r * 0.88, -r * 0.32, r * 0.24, r * 0.64, r * 0.10);
+      c.fill(); c.stroke();
+      // Glowing antenna
+      c.strokeStyle = '#38bdf8'; c.lineWidth = Math.max(1.8, r * 0.14);
+      c.beginPath(); c.moveTo(0, -r * 0.92); c.lineTo(sw * r * 0.05, -r * 1.48); c.stroke();
+      var ag = c.createRadialGradient(sw * r * 0.05, -r * 1.54, 0.5, sw * r * 0.05, -r * 1.54, r * 0.28);
+      ag.addColorStop(0, '#fef9c3');
+      ag.addColorStop(0.55, '#facc15');
+      ag.addColorStop(1, 'rgba(250,204,21,0)');
+      c.fillStyle = ag;
+      c.beginPath(); c.arc(sw * r * 0.05, -r * 1.54, r * 0.28, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fde047';
+      c.beginPath(); c.arc(sw * r * 0.05, -r * 1.54, r * 0.16, 0, Math.PI * 2); c.fill();
+    }
+
+    // Main 3D shaded head sphere
+    var hg = c.createRadialGradient(-r * 0.32, -r * 0.38, r * 0.10, 0, 0, r * 1.08);
+    if (id === 'robomi') {
+      hg.addColorStop(0, '#f1f5f9');
+      hg.addColorStop(0.45, '#cbd5e1');
+      hg.addColorStop(1, '#64748b');
+    } else if (id === 'mimi') {
+      hg.addColorStop(0, '#ffffff');
+      hg.addColorStop(0.65, '#f8fafc');
+      hg.addColorStop(1, '#cbd5e1');
+    } else {
+      hg.addColorStop(0, shadeHex(ch.fur, 42));
+      hg.addColorStop(0.55, ch.fur);
+      hg.addColorStop(1, shadeHex(ch.fur, -36));
+    }
+    c.fillStyle = hg;
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = ink;
+    c.lineWidth = lw;
+    c.stroke();
+
+    // Soft top glossy highlight
+    c.fillStyle = 'rgba(255,255,255,0.26)';
+    c.beginPath();
+    c.ellipse(-r * 0.26, -r * 0.54, r * 0.34, r * 0.16, -0.35, 0, Math.PI * 2);
+    c.fill();
+
+    // Stylish Bowler Cap (drawn on top of head)
+    if (id === 'bowler') {
+      var cg = c.createLinearGradient(0, -r * 1.05, 0, -r * 0.10);
+      cg.addColorStop(0, '#38bdf8');
+      cg.addColorStop(0.6, '#0284c7');
+      cg.addColorStop(1, '#1e3a8a');
+      c.fillStyle = cg;
+      c.beginPath();
+      c.arc(0, -r * 0.14, r * 1.03, Math.PI * 1.02, -0.02);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = ink; c.lineWidth = lw; c.stroke();
+      // Gold stripe band
+      c.fillStyle = '#fbbf24';
+      c.fillRect(-r * 0.98, -r * 0.30, r * 1.96, r * 0.18);
+      // Cap brim
+      c.fillStyle = '#0369a1';
+      c.beginPath();
+      if (frontView) {
+        c.ellipse(0, -r * 0.12, r * 1.06, r * 0.22, 0, Math.PI, Math.PI * 2);
+      } else {
+        c.ellipse(r * 0.32, -r * 0.18, r * 0.85, r * 0.18, -0.1, 0, Math.PI * 2);
+      }
+      c.fill();
+      c.strokeStyle = ink; c.lineWidth = lw * 0.85; c.stroke();
+    } else if (id === 'robomi' && !frontView) {
+      // Rear metallic tech stripe
+      c.fillStyle = '#0284c7';
+      roundRect(c, -r * 0.72, -r * 0.24, r * 1.44, r * 0.36, r * 0.14);
+      c.fill();
+      c.fillStyle = '#7dd3fc';
+      c.fillRect(-r * 0.44, -r * 0.10, r * 0.88, r * 0.08);
+    }
+  }
+
+  function drawCharPortrait(c, cx, cy, r, charId, mood) {
+    var ch = (Data.charById ? Data.charById(charId) : null) || { id: 'bowler', fur: '#fde68a', ear: '#0284c7', jersey: '#0ea5e9', accent: '#e0f2fe', color: '#38bdf8' };
+    c.save();
+    c.translate(cx, cy);
+    // Circular badge backdrop
+    var bg = c.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    bg.addColorStop(0, shadeHex(ch.jersey || '#38bdf8', 35));
+    bg.addColorStop(1, '#0f172a');
+    c.fillStyle = bg;
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(251,191,36,0.75)';
+    c.lineWidth = Math.max(1.2, r * 0.09);
+    c.stroke();
+
+    c.save();
+    c.beginPath();
+    c.arc(0, 0, r * 0.94, 0, Math.PI * 2);
+    c.clip();
+    // Shoulders peek
+    c.fillStyle = ch.jersey || '#0ea5e9';
+    c.beginPath();
+    c.ellipse(0, r * 0.92, r * 0.72, r * 0.42, 0, 0, Math.PI * 2);
+    c.fill();
+    // Head + face
+    c.translate(0, r * 0.12);
+    var hr = r * 0.56;
+    drawCharHeadDecor(c, ch, hr, 0, true);
+    drawCharFaceFeatures(c, ch, hr, mood || 'normal');
+    c.restore();
+    c.restore();
+  }
+
+  /* ===== Perspective Projection & v4 Arcade Bowling Alley Renderer ===== */
   function createRenderer(canvas) {
     var ctx = canvas.getContext('2d');
     var W = 360, H = 480, dpr = 1;
@@ -4240,16 +4613,23 @@ var qrcode = function() {
     var trail = [];
     var shockwaves = [];
 
+    // Precompute deterministic subtle tone offsets for 39 authentic bowling lane wood boards
+    var boardTones = [];
+    for (var bi = 0; bi < 39; bi++) {
+      var hash = Math.sin(bi * 12.9898 + 4.1414) * 43758.5453;
+      var frac = hash - Math.floor(hash);
+      boardTones.push((frac - 0.5) * 0.075);
+    }
+
     function resize() {
       var rect = canvas.getBoundingClientRect();
       if (rect.width < 10 || rect.height < 10) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = Math.round(rect.width);
-      H = Math.round(rect.height);
-      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-      }
+      W = rect.width;
+      H = rect.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
 
     function clearFx() {
@@ -4259,24 +4639,24 @@ var qrcode = function() {
     }
 
     function emitSpark(lx, ly, color, count) {
-      for (var i = 0; i < (count || 3); i++) {
+      for (var i = 0; i < (count || 8); i++) {
+        var ang = Math.random() * Math.PI * 2;
+        var sp = 0.28 + Math.random() * 1.15;
         sparks.push({
-          x: lx + (Math.random() - 0.5) * 0.08,
-          y: ly + (Math.random() - 0.5) * 0.03,
-          vx: (Math.random() - 0.5) * 0.35,
-          vy: (Math.random() - 0.5) * 0.18,
+          x: lx, y: ly,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp * 0.45,
           life: 1.0,
-          col: color || '#fde68a',
-          sz: 2 + Math.random() * 2.5
+          col: color || '#fde047',
+          sz: 2.2 + Math.random() * 3.4
         });
       }
-      if (sparks.length > 60) sparks.splice(0, sparks.length - 60);
     }
 
     function addShockwave(lx, ly, color, big) {
       shockwaves.push({
-        x: lx, y: ly, r: 0.04, maxR: big ? 0.95 : 0.52,
-        life: 1.0, col: color || '#fbbf24', big: !!big
+        x: lx, y: ly, r: 0.05, maxR: big ? 0.92 : 0.48,
+        life: 1.0, col: color || '#fde047', big: !!big
       });
     }
 
@@ -4302,38 +4682,53 @@ var qrcode = function() {
       try {
       ctx.scale(dpr, dpr);
 
-      // Camera zoom & impact shake transform (disabled in reducedMotion)
+      var t = (now || 0) * 0.001;
       var camZoom = (!state.reducedMotion && isFinite(state.camZoom) && state.camZoom > 0) ? state.camZoom : 1.0;
       var shakeX = (!state.reducedMotion && state.shakeX) ? state.shakeX : 0;
       var shakeY = (!state.reducedMotion && state.shakeY) ? state.shakeY : 0;
 
       if (camZoom !== 1.0 || shakeX || shakeY) {
         var pivotX = W * 0.5;
-        var pivotY = H * 0.27; // focus smoothly onto the pin deck
+        var pivotY = H * 0.27;
         ctx.translate(pivotX + shakeX, pivotY + shakeY);
         ctx.scale(camZoom, camZoom);
         ctx.translate(-pivotX, -pivotY);
       }
 
-      // 1. Alley arena background + neon ceiling lights
+      // 1. Rich Arcade Bowling Alley Arena Background
       var bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, '#0b1026');
-      bg.addColorStop(0.24, '#1a214a');
-      bg.addColorStop(0.65, '#111834');
-      bg.addColorStop(1, '#0a1020');
+      bg.addColorStop(0, '#070b1e');
+      bg.addColorStop(0.22, '#141b3d');
+      bg.addColorStop(0.55, '#0f1733');
+      bg.addColorStop(1, '#080d1d');
       ctx.fillStyle = bg;
       ctx.fillRect(-40, -40, W + 80, H + 80);
 
-      // Neon wall horizon glow
-      var neonGlow = ctx.createRadialGradient(W * 0.5, H * 0.16, 12, W * 0.5, H * 0.22, W * 0.72);
-      neonGlow.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
-      neonGlow.addColorStop(0.45, 'rgba(236, 72, 153, 0.11)');
-      neonGlow.addColorStop(0.8, 'rgba(56, 189, 248, 0.06)');
-      neonGlow.addColorStop(1, 'rgba(11, 16, 38, 0)');
+      // Atmospheric arena ceiling spotlight cones & neon horizon glow
+      var neonGlow = ctx.createRadialGradient(W * 0.5, H * 0.15, 10, W * 0.5, H * 0.22, W * 0.78);
+      neonGlow.addColorStop(0, 'rgba(251, 191, 36, 0.26)');
+      neonGlow.addColorStop(0.38, 'rgba(236, 72, 153, 0.14)');
+      neonGlow.addColorStop(0.72, 'rgba(56, 189, 248, 0.09)');
+      neonGlow.addColorStop(1, 'rgba(7, 11, 30, 0)');
       ctx.fillStyle = neonGlow;
       ctx.fillRect(-40, -40, W + 80, H * 0.65);
 
-      // Subtle adjacent neighboring lanes (left & right) for authentic bowling alley depth
+      // Volumetric overhead spotlights aimed at pin deck
+      for (var spL = -1; spL <= 1; spL += 2) {
+        var cone = ctx.createLinearGradient(W * 0.5 + spL * W * 0.26, 0, W * 0.5 + spL * W * 0.04, H * 0.34);
+        cone.addColorStop(0, 'rgba(254, 240, 138, 0.12)');
+        cone.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 + spL * W * 0.30, 0);
+        ctx.lineTo(W * 0.5 + spL * W * 0.20, 0);
+        ctx.lineTo(W * 0.5 + spL * W * 0.12, H * 0.34);
+        ctx.lineTo(W * 0.5 - spL * W * 0.06, H * 0.34);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Neighboring lanes (left & right) for authentic bowling alley depth
       drawNeighborLane(-1);
       drawNeighborLane(1);
 
@@ -4342,68 +4737,120 @@ var qrcode = function() {
       var pTL = project(-1.05, 1.0);
       var pTR = project(1.05, 1.0);
 
-      // Neon accent rails on back wall
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
-      ctx.lineWidth = 2;
+      // Curved Neon Arch behind pin deck
+      var archPulse = state.reducedMotion ? 0.85 : (0.76 + 0.24 * Math.sin(t * 2.6));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, ' + (0.48 * archPulse) + ')';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, pTL.y - 6);
       ctx.lineTo(W, pTL.y - 6);
       ctx.stroke();
 
-      // 2. Overhead Live Commentary Monitor & Pinsetter Hood
-      var hoodW = Math.max(Math.min(W * 0.86, 310), (pTR.x - pTL.x) + 34);
+      ctx.strokeStyle = 'rgba(236, 72, 153, ' + (0.34 * archPulse) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, pTL.y + 18, Math.min(W * 0.48, (pTR.x - pTL.x) * 1.05), Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(251, 191, 36, ' + (0.42 * archPulse) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, pTL.y + 24, Math.min(W * 0.44, (pTR.x - pTL.x) * 0.96), Math.PI * 1.10, Math.PI * 1.90);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Metallic-Bezel Overhead Live Commentary Monitor & Pinsetter Hood
+      var hoodW = Math.max(Math.min(W * 0.88, 322), (pTR.x - pTL.x) + 38);
       var hoodL = W * 0.5 - hoodW * 0.5;
-      var hoodTop = Math.max(6, pTL.y - Math.max(66, H * 0.175));
+      var hoodTop = Math.max(5, pTL.y - Math.max(68, H * 0.178));
       var hoodH = (pTL.y - hoodTop) + 4;
 
-      var hoodGrad = ctx.createLinearGradient(0, hoodTop, 0, pTL.y);
-      hoodGrad.addColorStop(0, '#1e1b4b');
-      hoodGrad.addColorStop(0.6, '#17153b');
-      hoodGrad.addColorStop(1, '#0f172a');
+      // Brushed metal outer chassis
+      var hoodGrad = ctx.createLinearGradient(hoodL, hoodTop, hoodL, pTL.y);
+      hoodGrad.addColorStop(0, '#334155');
+      hoodGrad.addColorStop(0.14, '#1e293b');
+      hoodGrad.addColorStop(0.55, '#17153b');
+      hoodGrad.addColorStop(1, '#0b1124');
       ctx.fillStyle = hoodGrad;
-      roundRect(ctx, hoodL, hoodTop, hoodW, hoodH, 10);
+      roundRect(ctx, hoodL, hoodTop, hoodW, hoodH, 11);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.62)';
-      ctx.lineWidth = 2;
+
+      // Subtle metallic top highlight & gold trim border
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
-
-      // Pin pit opening at base of hood
-      ctx.fillStyle = '#050814';
-      ctx.fillRect(pTL.x + 3, pTL.y - Math.max(14, H * 0.042), pTR.x - pTL.x - 6, Math.max(16, H * 0.048));
-
-      // Monitor screen inner bezel
-      var monPad = 6;
-      var monH = Math.max(36, hoodH - Math.max(20, H * 0.055));
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      roundRect(ctx, hoodL + monPad, hoodTop + 5, hoodW - monPad * 2, monH, 7);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = 1;
+      roundRect(ctx, hoodL + 1.5, hoodTop + 1.5, hoodW - 3, hoodH - 3, 10);
       ctx.stroke();
 
-      // Left of monitor: Character emoji + Live Commentary text
+      // Dark pin pit opening with subtle spotlight rim
+      var pitH = Math.max(15, H * 0.044);
+      ctx.fillStyle = '#030612';
+      ctx.fillRect(pTL.x + 2, pTL.y - pitH + 2, pTR.x - pTL.x - 4, pitH);
+      var pitGlow = ctx.createLinearGradient(0, pTL.y - pitH, 0, pTL.y + 4);
+      pitGlow.addColorStop(0, 'rgba(254, 240, 138, 0.18)');
+      pitGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = pitGlow;
+      ctx.fillRect(pTL.x + 4, pTL.y - pitH + 2, pTR.x - pTL.x - 8, pitH * 0.7);
+
+      // Monitor glass screen bezel
+      var monPad = 6;
+      var monH = Math.max(38, hoodH - Math.max(20, H * 0.054));
+      var monX0 = hoodL + monPad;
+      var monY0 = hoodTop + 5;
+      var monW = hoodW - monPad * 2;
+      var scrGrad = ctx.createLinearGradient(monX0, monY0, monX0, monY0 + monH);
+      scrGrad.addColorStop(0, '#0f172a');
+      scrGrad.addColorStop(0.5, '#0b132b');
+      scrGrad.addColorStop(1, '#111d3a');
+      ctx.fillStyle = scrGrad;
+      roundRect(ctx, monX0, monY0, monW, monH, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Subtle diagonal glass reflection sheen on monitor
+      ctx.save();
+      roundRect(ctx, monX0, monY0, monW, monH, 7);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.beginPath();
+      ctx.moveTo(monX0, monY0);
+      ctx.lineTo(monX0 + monW * 0.62, monY0);
+      ctx.lineTo(monX0 + monW * 0.34, monY0 + monH);
+      ctx.lineTo(monX0, monY0 + monH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Left of monitor: Illustrated Character Portrait + Live Commentary text
       var mon = state.monitor || {};
-      var monX = hoodL + monPad + 8;
-      var monY = hoodTop + 5 + monH * 0.5;
+      var avR = Math.max(13, Math.min(18, monH * 0.38));
+      var avX = monX0 + avR + 6;
+      var monY = monY0 + monH * 0.5;
+      var monCharId = mon.charId || (state.charState && state.charState.charId) || 'fuusan';
+      var monMood = mon.mood || (state.charState && state.charState.mode === 'cheer' ? 'happy' : (state.charState && state.charState.mode === 'sad' ? 'sad' : 'normal'));
+      drawCharPortrait(ctx, avX, monY, avR, monCharId, monMood);
+
+      var txtX = avX + avR + 8;
+      var msgMaxW = monW - (avR * 2 + 74);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.font = Math.max(16, Math.min(22, monH * 0.52)) + 'px system-ui, sans-serif';
-      ctx.fillText(mon.emoji || '🐻', monX, monY);
-
-      var txtX = monX + Math.max(24, monH * 0.62);
-      var msgMaxW = hoodW - 118;
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold ' + Math.max(10, Math.min(12.5, hoodW * 0.044)) + 'px system-ui, sans-serif';
-      ctx.fillText(mon.headline || 'ふらっとボウリング', txtX, monY - 7, msgMaxW);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 ' + Math.max(10.5, Math.min(12.5, hoodW * 0.043)) + 'px system-ui, sans-serif';
+      ctx.fillText(mon.headline || 'ふらっとボウリング', txtX, monY - 7, Math.max(60, msgMaxW));
 
       ctx.fillStyle = '#7dd3fc';
-      ctx.font = '700 ' + Math.max(9.5, Math.min(11, hoodW * 0.038)) + 'px system-ui, sans-serif';
-      ctx.fillText(mon.subline || '狙いを定めてスワイプ！', txtX, monY + 8, msgMaxW);
+      ctx.font = '700 ' + Math.max(9.5, Math.min(11, hoodW * 0.037)) + 'px system-ui, sans-serif';
+      ctx.fillText(mon.subline || '狙いを定めてスワイプ！', txtX, monY + 8, Math.max(60, msgMaxW));
 
-      // Right of monitor: 10-pin status LED triangle
-      var ledCx = hoodL + hoodW - 34;
-      var ledTopY = hoodTop + 12;
-      var ledStep = Math.min(7.5, monH * 0.17);
+      // Right of monitor: Glowing 10-pin status LED triangle
+      var ledCx = monX0 + monW - 28;
+      var ledTopY = monY0 + 7;
+      var ledStep = Math.min(7.5, monH * 0.175);
       var pinStand = state.standing || [];
       for (var li = 0; li < 10; li++) {
         var row = li === 0 ? 3 : li < 3 ? 2 : li < 6 ? 1 : 0;
@@ -4411,17 +4858,24 @@ var qrcode = function() {
         var lxLed = ledCx + col * ledStep * 1.45;
         var lyLed = ledTopY + row * (ledStep * 0.85);
         var isUp = pinStand[li];
-        ctx.beginPath();
-        ctx.arc(lxLed, lyLed, Math.max(1.8, ledStep * 0.30), 0, Math.PI * 2);
+        var ledR = Math.max(1.9, ledStep * 0.30);
+        var ledCol = isUp ? '#34d399' : 'rgba(148,163,184,0.20)';
         if (state.gimmick && state.gimmick.specialPin === li && isUp) {
-          ctx.fillStyle = state.gimmick.type === 'golden' ? '#fbbf24' : '#f472b6';
-        } else {
-          ctx.fillStyle = isUp ? '#34d399' : 'rgba(148,163,184,0.22)';
+          ledCol = state.gimmick.type === 'golden' ? '#fbbf24' : '#f472b6';
         }
+        if (isUp) {
+          ctx.fillStyle = ledCol;
+          ctx.globalAlpha = 0.32;
+          ctx.beginPath(); ctx.arc(lxLed, lyLed, ledR * 1.9, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        ctx.beginPath();
+        ctx.arc(lxLed, lyLed, ledR, 0, Math.PI * 2);
+        ctx.fillStyle = ledCol;
         ctx.fill();
       }
 
-      // 3. Outer lane frame & recessed gutters
+      // 3. Outer lane frame & 3D recessed gutters
       ctx.beginPath();
       ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
       ctx.closePath();
@@ -4430,61 +4884,130 @@ var qrcode = function() {
 
       var gInL_B = project(-E.LANE_HALF, -0.06), gInL_T = project(-E.LANE_HALF, 1.0);
       var gInR_B = project(E.LANE_HALF, -0.06),  gInR_T = project(E.LANE_HALF, 1.0);
-      ctx.fillStyle = '#090e1c';
+
+      // Left gutter 3D gradient
+      var glG = ctx.createLinearGradient(pBL.x, 0, gInL_B.x, 0);
+      glG.addColorStop(0, '#020617');
+      glG.addColorStop(0.55, '#0f172a');
+      glG.addColorStop(1, '#334155');
+      ctx.fillStyle = glG;
       ctx.beginPath();
       ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(gInL_T.x, gInL_T.y); ctx.lineTo(gInL_B.x, gInL_B.y);
       ctx.closePath(); ctx.fill();
+
+      // Right gutter 3D gradient
+      var grG = ctx.createLinearGradient(gInR_B.x, 0, pBR.x, 0);
+      grG.addColorStop(0, '#334155');
+      grG.addColorStop(0.45, '#0f172a');
+      grG.addColorStop(1, '#020617');
+      ctx.fillStyle = grG;
       ctx.beginPath();
       ctx.moveTo(gInR_B.x, gInR_B.y); ctx.lineTo(gInR_T.x, gInR_T.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
       ctx.closePath(); ctx.fill();
 
-      // 4. Maple wood lane surface with Oil Zone vs Dry Zone visual distinction
+      // Metallic gutter lip rails
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
+      ctx.moveTo(pBR.x, pBR.y); ctx.lineTo(pTR.x, pTR.y);
+      ctx.stroke();
+
+      // 4. Authentic 39-Board Maple Wood Lane Surface (Oil Zone -> Dry Zone)
       var oilLineL = project(-E.LANE_HALF, E.OIL_END_Y);
       var oilLineR = project(E.LANE_HALF, E.OIL_END_Y);
 
       var wood = ctx.createLinearGradient(0, gInL_T.y, 0, gInL_B.y);
-      wood.addColorStop(0, '#b87638');   // warm dry backend maple
-      wood.addColorStop(0.28, '#cf8e4c');
-      wood.addColorStop(0.36, '#e5b06e'); // oil zone transition
-      wood.addColorStop(0.75, '#f0c78b');
-      wood.addColorStop(1, '#d99e5b');
+      wood.addColorStop(0, '#b57234');    // warm dry backend maple
+      wood.addColorStop(0.24, '#cc8a47');
+      wood.addColorStop(0.35, '#e2ad69'); // oil zone transition
+      wood.addColorStop(0.72, '#f3cd92');
+      wood.addColorStop(0.92, '#e5b36d');
+      wood.addColorStop(1, '#c98e4b');    // approach
       ctx.beginPath();
       ctx.moveTo(gInL_B.x, gInL_B.y); ctx.lineTo(gInL_T.x, gInL_T.y); ctx.lineTo(gInR_T.x, gInR_T.y); ctx.lineTo(gInR_B.x, gInR_B.y);
       ctx.closePath();
       ctx.fillStyle = wood;
       ctx.fill();
 
-      // Wood plank seams
-      ctx.strokeStyle = 'rgba(120, 66, 18, 0.17)';
-      ctx.lineWidth = 1;
-      for (var pl = -7; pl <= 7; pl++) {
-        var px = (pl / 8) * E.LANE_HALF;
-        var pb = project(px, -0.06);
-        var pt = project(px, 1.0);
-        ctx.beginPath();
-        ctx.moveTo(pb.x, pb.y);
-        ctx.lineTo(pt.x, pt.y);
-        ctx.stroke();
+      // Draw 39 individual maple planks with subtle tone variation + seams
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(gInL_B.x, gInL_B.y); ctx.lineTo(gInL_T.x, gInL_T.y); ctx.lineTo(gInR_T.x, gInR_T.y); ctx.lineTo(gInR_B.x, gInR_B.y);
+      ctx.closePath();
+      ctx.clip();
+
+      for (var bd = 0; bd < 39; bd++) {
+        var bx0 = (-1 + (bd / 39) * 2) * E.LANE_HALF;
+        var bx1 = (-1 + ((bd + 1) / 39) * 2) * E.LANE_HALF;
+        var toneV = boardTones[bd];
+        if (Math.abs(toneV) > 0.008) {
+          var bb0 = project(bx0, -0.06), bt0 = project(bx0, 1.0);
+          var bt1 = project(bx1, 1.0),   bb1 = project(bx1, -0.06);
+          ctx.fillStyle = toneV > 0
+            ? ('rgba(255, 248, 230, ' + (toneV * 1.4) + ')')
+            : ('rgba(120, 53, 15, ' + (-toneV * 1.5) + ')');
+          ctx.beginPath();
+          ctx.moveTo(bb0.x, bb0.y); ctx.lineTo(bt0.x, bt0.y); ctx.lineTo(bt1.x, bt1.y); ctx.lineTo(bb1.x, bb1.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (bd > 0 && bd % 2 === 0) {
+          var sb = project(bx0, -0.06), st2 = project(bx0, 1.0);
+          ctx.strokeStyle = 'rgba(120, 53, 15, 0.14)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath(); ctx.moveTo(sb.x, sb.y); ctx.lineTo(st2.x, st2.y); ctx.stroke();
+        }
       }
 
-      // Glossy Oil Zone ceiling light reflection (y < OIL_END_Y)
+      // Glossy Oil Zone ceiling light reflections (long specular light strips on oil y < OIL_END_Y)
       var oilGrad = ctx.createLinearGradient(0, oilLineL.y, 0, gInL_B.y);
       oilGrad.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
-      oilGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-      oilGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+      oilGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
+      oilGrad.addColorStop(1, 'rgba(255, 255, 255, 0.03)');
       ctx.beginPath();
-      ctx.moveTo(gInL_B.x, gInL_B.y);
-      ctx.lineTo(oilLineL.x, oilLineL.y);
-      ctx.lineTo(oilLineR.x, oilLineR.y);
-      ctx.lineTo(gInR_B.x, gInR_B.y);
+      ctx.moveTo(gInL_B.x, gInL_B.y); ctx.lineTo(oilLineL.x, oilLineL.y); ctx.lineTo(oilLineR.x, oilLineR.y); ctx.lineTo(gInR_B.x, gInR_B.y);
       ctx.closePath();
       ctx.fillStyle = oilGrad;
       ctx.fill();
 
+      // Long overhead tube light reflections across oil zone
+      for (var rl = -1; rl <= 1; rl += 2) {
+        var rB0 = project(rl * 0.42 - 0.09, 0.05), rT0 = project(rl * 0.42 - 0.09, E.OIL_END_Y);
+        var rT1 = project(rl * 0.42 + 0.09, E.OIL_END_Y), rB1 = project(rl * 0.42 + 0.09, 0.05);
+        var lg = ctx.createLinearGradient(0, rT0.y, 0, rB0.y);
+        lg.addColorStop(0, 'rgba(255, 251, 235, 0.22)');
+        lg.addColorStop(0.6, 'rgba(224, 242, 254, 0.11)');
+        lg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(rB0.x, rB0.y); ctx.lineTo(rT0.x, rT0.y); ctx.lineTo(rT1.x, rT1.y); ctx.lineTo(rB1.x, rB1.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Pin deck warm spotlight pool at back of lane
+      var deckC = project(0, 0.86);
+      var deckPool = ctx.createRadialGradient(deckC.x, deckC.y, 6, deckC.x, deckC.y, deckC.halfW * 1.05);
+      deckPool.addColorStop(0, 'rgba(254, 243, 199, 0.30)');
+      deckPool.addColorStop(1, 'rgba(254, 243, 199, 0)');
+      ctx.fillStyle = deckPool;
+      ctx.fillRect(gInL_T.x - 10, gInL_T.y - 10, (gInR_T.x - gInL_T.x) + 20, H * 0.22);
+
+      // Subtle side edge shadow inside lane
+      ctx.strokeStyle = 'rgba(69, 26, 3, 0.32)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(gInL_B.x, gInL_B.y); ctx.lineTo(gInL_T.x, gInL_T.y);
+      ctx.moveTo(gInR_B.x, gInR_B.y); ctx.lineTo(gInR_T.x, gInR_T.y);
+      ctx.stroke();
+
+      ctx.restore(); // end lane clip
+
       // Subtle oil-to-dry break marker line
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+      ctx.lineWidth = 1.4;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.moveTo(oilLineL.x, oilLineL.y);
@@ -4492,36 +5015,40 @@ var qrcode = function() {
       ctx.stroke();
       ctx.restore();
 
-      // Foul line
+      // Foul line (crisp crimson with subtle white edge)
       var flL = project(-E.LANE_HALF, 0.045);
       var flR = project(E.LANE_HALF, 0.045);
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(flL.x, flL.y); ctx.lineTo(flR.x, flR.y);
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(flL.x, flL.y); ctx.lineTo(flR.x, flR.y); ctx.stroke();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(flL.x, flL.y); ctx.lineTo(flR.x, flR.y); ctx.stroke();
 
-      // Approach dots
-      ctx.fillStyle = 'rgba(92, 42, 12, 0.62)';
+      // Inlaid Approach dots
       for (var di = -3; di <= 3; di++) {
         var dp = project(di * 0.22, 0.015);
+        ctx.fillStyle = di === 0 ? '#78350f' : 'rgba(92, 42, 12, 0.68)';
         ctx.beginPath();
-        ctx.arc(dp.x, dp.y, 2.7 * dp.s, 0, Math.PI * 2);
+        ctx.arc(dp.x, dp.y, (di === 0 ? 3.2 : 2.6) * dp.s, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 7 Lane arrows (spats) with crisp golden inlay
+      // 7 Lane arrows (spats) with crisp golden inlay & subtle bevel
       for (var ai = -3; ai <= 3; ai++) {
         var ay = 0.26 - Math.abs(ai) * 0.016;
         var ax = ai * 0.20;
-        var tip = project(ax, ay + 0.044);
-        var bL = project(ax - 0.033, ay);
-        var bR = project(ax + 0.033, ay);
+        var tip = project(ax, ay + 0.045);
+        var bL = project(ax - 0.034, ay);
+        var bR = project(ax + 0.034, ay);
         ctx.beginPath();
         ctx.moveTo(tip.x, tip.y); ctx.lineTo(bL.x, bL.y); ctx.lineTo(bR.x, bR.y);
         ctx.closePath();
-        ctx.fillStyle = ai === 0 ? 'rgba(180, 83, 9, 0.78)' : 'rgba(120, 53, 15, 0.56)';
+        ctx.fillStyle = ai === 0 ? 'rgba(180, 83, 9, 0.88)' : 'rgba(120, 53, 15, 0.66)';
         ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.42)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
       }
 
       // 5. Bumper rails when active
@@ -4529,7 +5056,7 @@ var qrcode = function() {
       if (bumperActive) {
         var pulse = 0.72 + 0.28 * Math.sin((now || 0) * 0.008);
         ctx.strokeStyle = 'rgba(56, 189, 248, ' + pulse + ')';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 6.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(gInL_B.x, gInL_B.y); ctx.lineTo(gInL_T.x, gInL_T.y);
@@ -4544,8 +5071,9 @@ var qrcode = function() {
       if (state.gimmick && state.gimmick.type === 'wind' && state.gimmick.wind) {
         var dir = state.gimmick.wind > 0 ? 1 : -1;
         var tWind = ((now || 0) * 0.0014) % 1;
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.58)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.62)';
         ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
         for (var wi = 0; wi < 5; wi++) {
           var wy = 0.18 + wi * 0.13;
           var phase = (tWind + wi * 0.21) % 1;
@@ -4559,7 +5087,7 @@ var qrcode = function() {
         }
       }
 
-      // 7. Curved 2-Stage Trajectory Prediction Guide (while aiming or swiping)
+      // 7. Curved 2-Stage Trajectory Prediction Guide
       if (state.phase === 'aim' && state.canThrow && !state.pinsetter) {
         var aim = state.aimPreview;
         var pProf = (Data.POWER_MODES && Data.POWER_MODES[state.powerMode]) || { baseSpeed: 0.76 };
@@ -4575,7 +5103,6 @@ var qrcode = function() {
         };
         var pts = E.predictTrajectory(predParams);
         if (pts.length > 1) {
-          // Smooth translucent curve ribbon
           ctx.save();
           ctx.beginPath();
           var pStart = project(predParams.x0, 0.04);
@@ -4584,17 +5111,16 @@ var qrcode = function() {
             var sp = project(pts[pi].x, pts[pi].y);
             ctx.lineTo(sp.x, sp.y);
           }
-          ctx.strokeStyle = aim ? 'rgba(254, 240, 138, 0.45)' : 'rgba(255, 255, 255, 0.22)';
-          ctx.lineWidth = aim ? 3 : 2;
+          ctx.strokeStyle = aim ? 'rgba(254, 240, 138, 0.52)' : 'rgba(255, 255, 255, 0.26)';
+          ctx.lineWidth = aim ? 3.2 : 2.2;
           ctx.stroke();
 
-          // Dots colored by Oil (cyan/white) vs Dry Break (gold/amber)
           for (var pj = 0; pj < pts.length; pj++) {
             var ptP = pts[pj];
             var dp2 = project(ptP.x, ptP.y);
-            var alpha = Math.max(0.18, (aim ? 0.90 : 0.56) - pj * 0.022);
+            var alpha = Math.max(0.20, (aim ? 0.92 : 0.60) - pj * 0.022);
             ctx.beginPath();
-            ctx.arc(dp2.x, dp2.y, Math.max(2.1, (aim ? 4.3 : 3.4) * dp2.s), 0, Math.PI * 2);
+            ctx.arc(dp2.x, dp2.y, Math.max(2.1, (aim ? 4.4 : 3.4) * dp2.s), 0, Math.PI * 2);
             if (ptP.gutter) ctx.fillStyle = 'rgba(248, 113, 113, ' + alpha + ')';
             else if (ptP.dry) ctx.fillStyle = 'rgba(251, 191, 36, ' + alpha + ')';
             else ctx.fillStyle = 'rgba(224, 242, 254, ' + alpha + ')';
@@ -4604,7 +5130,7 @@ var qrcode = function() {
         }
       }
 
-      // 8. Glowing ball trail (strong curve or high speed)
+      // 8. Glowing ball trail
       if (state.phase === 'rolling' && state.ball && !state.ball.inGutter && state.ball.y < 1.05) {
         var bNow = state.ball;
         var isHardBall = state.powerMode === 'hard';
@@ -4627,11 +5153,11 @@ var qrcode = function() {
           var tB = project(trail[ti].x, trail[ti].y);
           var frac = ti / trail.length;
           ctx.strokeStyle = state.activeItem === 'rocket'
-            ? ('rgba(56, 189, 248, ' + (frac * 0.68) + ')')
+            ? ('rgba(56, 189, 248, ' + (frac * 0.72) + ')')
             : (state.powerMode === 'hard'
-              ? ('rgba(249, 115, 22, ' + (frac * 0.72) + ')')
-              : ('rgba(251, 191, 36, ' + (frac * 0.55) + ')'));
-          ctx.lineWidth = Math.max(2, frac * 14 * tB.s);
+              ? ('rgba(249, 115, 22, ' + (frac * 0.76) + ')')
+              : ('rgba(251, 191, 36, ' + (frac * 0.58) + ')'));
+          ctx.lineWidth = Math.max(2, frac * 15 * tB.s);
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(tA.x, tA.y - 4 * tA.s);
@@ -4640,7 +5166,7 @@ var qrcode = function() {
         }
       }
 
-      // 9. Draw Pins (back to front by y, with optional pinsetter drop offset)
+      // 9. Draw 3D Pins (back to front by y, with lane reflections & pinsetter drop)
       var pins = state.pins || [];
       var psProg = (state.pinsetter && isFinite(state.pinsetter.progress)) ? state.pinsetter.progress : 0;
       var pinDropY = (state.pinsetter && state.pinsetter.mode === 'drop')
@@ -4661,11 +5187,10 @@ var qrcode = function() {
         var pin = pins[idx];
         if (!pin || !pin.alive) continue;
         if (pin.y > 1.18) continue;
-        // During sweep bar pass, swept fallen pins disappear behind bar
         if (sweepY > 0 && pin.knocked && pin.y < sweepY) continue;
         var pp = project(pin.x, pin.y);
         var special = (idx === specialPin && (specialType === 'golden' || specialType === 'rainbow')) ? specialType : null;
-        drawPin(ctx, pp.x, pp.y - pinDropY * pp.s, pp.s, pin, special, now);
+        drawPin(ctx, pp.x, pp.y - pinDropY * pp.s, pp.s, pin, special, now, pinDropY < 1);
       }
 
       // 10. Pinsetter Sweep Bar Animation
@@ -4676,28 +5201,29 @@ var qrcode = function() {
         var barH = Math.max(12, 22 * bL2.s);
         var barGrad = ctx.createLinearGradient(0, bL2.y - barH, 0, bL2.y);
         barGrad.addColorStop(0, '#64748b');
-        barGrad.addColorStop(0.4, '#e2e8f0');
-        barGrad.addColorStop(1, '#334155');
+        barGrad.addColorStop(0.35, '#f1f5f9');
+        barGrad.addColorStop(0.7, '#94a3b8');
+        barGrad.addColorStop(1, '#1e293b');
         ctx.fillStyle = barGrad;
         roundRect(ctx, bL2.x, bL2.y - barH, bR2.x - bL2.x, barH, 4);
         ctx.fill();
         ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       }
 
-      // 11. Draw Bowling Ball
+      // 11. Draw 3D Pearl/Marble Bowling Ball
       var b = state.ball;
       if (b && b.y < 1.14 && !state.pinsetter) {
         var bp = project(b.x, b.y);
         var radPx = b.r * bp.halfW;
-        drawBall(ctx, bp.x, bp.y, radPx, b.rot || 0, b.spin || state.spinSetting || 0, state.paletteIdx || 0, state.activeItem, now);
+        drawBall(ctx, bp.x, bp.y, radPx, b.rot || 0, b.spin || state.spinSetting || 0, state.paletteIdx || 0, state.activeItem, state.powerMode || 'normal', now);
 
         if (state.phase === 'aim' && state.canThrow && !state.aimPreview) {
           var ringPulse = 1 + 0.13 * Math.sin((now || 0) * 0.006);
           ctx.save();
-          ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+          ctx.lineWidth = 2.4;
           ctx.setLineDash([6, 5]);
           ctx.beginPath();
           ctx.arc(bp.x, bp.y - radPx * 0.35, radPx * 1.28 * ringPulse, 0, Math.PI * 2);
@@ -4706,7 +5232,7 @@ var qrcode = function() {
         }
       }
 
-      // 12. Sparks & Shockwave Rings (Strike / Pin impact FX)
+      // 12. Sparks & Shockwave Rings
       if (!state.reducedMotion) {
         for (var si = sparks.length - 1; si >= 0; si--) {
           var sk = sparks[si];
@@ -4737,9 +5263,8 @@ var qrcode = function() {
           ctx.beginPath();
           ctx.ellipse(swP.x, swP.y - 10, rad, rad * 0.55, 0, 0, Math.PI * 2);
           ctx.stroke();
-          // Radial light rays on big strike shockwave
           if (sw.big) {
-            ctx.strokeStyle = 'rgba(254, 240, 138, ' + (sw.life * 0.65) + ')';
+            ctx.strokeStyle = 'rgba(254, 240, 138, ' + (sw.life * 0.68) + ')';
             ctx.lineWidth = 2.5;
             for (var ri = 0; ri < 10; ri++) {
               var aRay = (ri / 10) * Math.PI * 2 + (1 - sw.life) * 0.6;
@@ -4753,24 +5278,23 @@ var qrcode = function() {
         }
       }
 
-      // 13. Original Bowler Character on approach (behind foul line, reacts to throw & result)
+      // 13. v4 Illustrated Bowler Character on approach
       if (state.charState && !state.pinsetter) {
         drawBowlerChar(ctx, state.charState, state.powerMode || 'normal', state.reducedMotion, now);
       }
 
-      // 14. Real-time Power Gauge (shown during swipe/drag & right at release)
+      // 14. Real-time Power Gauge
       if (state.powerGauge && state.powerGauge.alpha > 0.02) {
         drawPowerGauge(ctx, state.powerGauge);
       }
 
-      // Golden impact flash overlay (subtle, disabled in reducedMotion)
+      // Golden impact flash overlay
       if (!state.reducedMotion && state.flashAlpha && state.flashAlpha > 0.01) {
         ctx.fillStyle = 'rgba(254, 240, 138, ' + (state.flashAlpha * 0.34) + ')';
         ctx.fillRect(-40, -40, W + 80, H + 80);
       }
 
       } finally {
-        // save した分を必ず戻す（途中で例外が出ても変換・状態を持ち越さない）
         ctx.restore();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
@@ -4782,128 +5306,212 @@ var qrcode = function() {
       var nBR = project(off + E.LANE_HALF, -0.06);
       var nTL = project(off - E.LANE_HALF, 1.0);
       var nTR = project(off + E.LANE_HALF, 1.0);
-      ctx.save();
-      ctx.globalAlpha = 0.20;
+      var ng = ctx.createLinearGradient(0, nTL.y, 0, nBL.y);
+      ng.addColorStop(0, 'rgba(180, 118, 56, 0.16)');
+      ng.addColorStop(1, 'rgba(240, 199, 139, 0.10)');
+      ctx.fillStyle = ng;
       ctx.beginPath();
       ctx.moveTo(nBL.x, nBL.y); ctx.lineTo(nTL.x, nTL.y); ctx.lineTo(nTR.x, nTR.y); ctx.lineTo(nBR.x, nBR.y);
       ctx.closePath();
-      ctx.fillStyle = '#c88a4b';
       ctx.fill();
-      ctx.restore();
+
+      // Subtle glowing divider strip
+      var divB = project(side * 1.12, -0.06);
+      var divT = project(side * 1.12, 1.0);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.20)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(divB.x, divB.y); ctx.lineTo(divT.x, divT.y); ctx.stroke();
+
+      // Dimmed distant pin silhouettes on neighbor lane
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+      for (var np = 0; np < 4; np++) {
+        var npP = project(off + (np - 1.5) * 0.15, 0.90);
+        ctx.beginPath();
+        ctx.ellipse(npP.x, npP.y - 6 * npP.s, 2.6 * npP.s, 6.5 * npP.s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    function drawPin(c, sx, sy, sc, pin, special, now) {
-      var h = Math.max(22, H * 0.125) * sc;
-      var w = h * 0.31;
-      var lift = (pin.z || 0) * h * 1.65;
+    function tracePinPath(c, pw, ph) {
+      // Authentic bowling pin silhouette using smooth cubic Beziers (origin at base center 0,0; top at 0,-ph)
+      c.beginPath();
+      c.moveTo(-pw * 0.60, 0);
+      c.bezierCurveTo(-pw * 1.05, -ph * 0.18, -pw * 1.08, -ph * 0.44, -pw * 0.56, -ph * 0.63);
+      c.bezierCurveTo(-pw * 0.34, -ph * 0.72, -pw * 0.38, -ph * 0.80, -pw * 0.50, -ph * 0.87);
+      c.bezierCurveTo(-pw * 0.54, -ph * 0.96, -pw * 0.26, -ph * 1.02, 0, -ph * 1.02);
+      c.bezierCurveTo(pw * 0.26, -ph * 1.02, pw * 0.54, -ph * 0.96, pw * 0.50, -ph * 0.87);
+      c.bezierCurveTo(pw * 0.38, -ph * 0.80, pw * 0.34, -ph * 0.72, pw * 0.56, -ph * 0.63);
+      c.bezierCurveTo(pw * 1.08, -ph * 0.44, pw * 1.05, -ph * 0.18, pw * 0.60, 0);
+      c.closePath();
+    }
+
+    function drawPin(c, sx, sy, sc, pin, special, now, allowReflect) {
+      var ph = 40 * sc;
+      var pw = 10.6 * sc;
+      var zLift = (pin.z || 0) * 58 * sc;
 
       c.save();
-      // Floor shadow shrinks softly as pin flies up
-      var shScale = Math.max(0.35, 1 - (pin.z || 0) * 0.45);
-      c.fillStyle = 'rgba(15, 23, 42, ' + (0.36 * shScale) + ')';
+      c.translate(sx, sy);
+
+      // Upside-down glossy lane reflection for standing pins
+      if (allowReflect && !pin.knocked && zLift < 1) {
+        c.save();
+        c.globalAlpha = 0.16;
+        c.scale(1, -0.46);
+        tracePinPath(c, pw, ph);
+        c.fillStyle = special === 'golden' ? '#fbbf24' : (special === 'rainbow' ? '#f472b6' : '#f8fafc');
+        c.fill();
+        c.restore();
+      }
+
+      // Ground ambient occlusion shadow
+      var shScale = Math.max(0.32, 1 - (pin.z || 0) * 0.85);
+      c.fillStyle = 'rgba(15, 23, 42, ' + (0.42 * shScale) + ')';
       c.beginPath();
-      c.ellipse(sx, sy + 2, w * 0.88 * shScale, w * 0.34 * shScale, 0, 0, Math.PI * 2);
+      c.ellipse(0, 1.5 * sc, pw * 0.86 * shScale, 3.6 * sc * shScale, 0, 0, Math.PI * 2);
       c.fill();
 
-      c.translate(sx, sy - lift);
-      if (pin.tilt) {
+      // Loft & tumble transform
+      c.translate(0, -zLift);
+      if (pin.tilt > 0.02) {
         var dir = pin.rot >= 0 ? 1 : -1;
-        c.rotate(dir * pin.tilt);
+        c.rotate(dir * pin.tilt * 0.96);
+        c.globalAlpha = Math.max(0.38, 1 - pin.tilt * 0.26);
       }
 
-      var grad = c.createLinearGradient(-w, 0, w, 0);
+      // 3D sculpted body fill
+      tracePinPath(c, pw, ph);
       if (special === 'golden') {
-        grad.addColorStop(0, '#b45309');
-        grad.addColorStop(0.35, '#fef08a');
-        grad.addColorStop(0.7, '#f59e0b');
-        grad.addColorStop(1, '#92400e');
+        var gg = c.createLinearGradient(-pw, 0, pw, 0);
+        gg.addColorStop(0, '#92400e');
+        gg.addColorStop(0.28, '#f59e0b');
+        gg.addColorStop(0.55, '#fef9c3');
+        gg.addColorStop(0.82, '#d97706');
+        gg.addColorStop(1, '#78350f');
+        c.fillStyle = gg;
       } else if (special === 'rainbow') {
-        var hue = ((now || 0) * 0.12) % 360;
-        grad.addColorStop(0, 'hsl(' + hue + ',90%,62%)');
-        grad.addColorStop(0.5, 'hsl(' + ((hue + 110) % 360) + ',95%,78%)');
-        grad.addColorStop(1, 'hsl(' + ((hue + 220) % 360) + ',90%,58%)');
+        var hue = ((now || 0) * 0.14) % 360;
+        var rg = c.createLinearGradient(-pw, -ph, pw, 0);
+        rg.addColorStop(0, 'hsl(' + hue + ', 95%, 64%)');
+        rg.addColorStop(0.5, 'hsl(' + ((hue + 115) % 360) + ', 95%, 72%)');
+        rg.addColorStop(1, 'hsl(' + ((hue + 230) % 360) + ', 95%, 60%)');
+        c.fillStyle = rg;
       } else {
-        grad.addColorStop(0, '#cbd5e1');
-        grad.addColorStop(0.32, '#ffffff');
-        grad.addColorStop(0.75, '#f1f5f9');
-        grad.addColorStop(1, '#94a3b8');
+        var pg = c.createLinearGradient(-pw, 0, pw, 0);
+        pg.addColorStop(0, '#94a3b8');
+        pg.addColorStop(0.24, '#e2e8f0');
+        pg.addColorStop(0.52, '#ffffff');
+        pg.addColorStop(0.82, '#e2e8f0');
+        pg.addColorStop(1, '#64748b');
+        c.fillStyle = pg;
       }
-
-      c.beginPath();
-      c.moveTo(-w * 0.55, 0);
-      c.bezierCurveTo(-w * 1.05, -h * 0.24, -w * 0.92, -h * 0.54, -w * 0.42, -h * 0.68);
-      c.bezierCurveTo(-w * 0.36, -h * 0.80, -w * 0.56, -h * 0.98, 0, -h);
-      c.bezierCurveTo(w * 0.56, -h * 0.98, w * 0.36, -h * 0.80, w * 0.42, -h * 0.68);
-      c.bezierCurveTo(w * 0.92, -h * 0.54, w * 1.05, -h * 0.24, w * 0.55, 0);
-      c.closePath();
-      c.fillStyle = grad;
       c.fill();
-      c.strokeStyle = special === 'golden' ? '#78350f' : 'rgba(51,65,85,0.45)';
-      c.lineWidth = Math.max(0.8, sc * 1.2);
+      c.strokeStyle = special === 'golden' ? 'rgba(120,53,15,0.75)' : 'rgba(15,23,42,0.42)';
+      c.lineWidth = Math.max(0.85, 1.15 * sc);
       c.stroke();
 
-      c.fillStyle = special === 'golden' ? '#dc2626' : (special === 'rainbow' ? '#ffffff' : '#ef4444');
-      c.fillRect(-w * 0.44, -h * 0.72, w * 0.88, Math.max(1.5, h * 0.055));
-      c.fillRect(-w * 0.42, -h * 0.63, w * 0.84, Math.max(1.5, h * 0.05));
+      // Clip interior details (neck stripes, specular streak, golden bear crest)
+      c.save();
+      tracePinPath(c, pw, ph);
+      c.clip();
 
-      if (special === 'golden' && h > 20) {
-        c.font = Math.round(h * 0.34) + 'px system-ui, sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText('🐻', 0, -h * 0.33);
-      } else if (special === 'rainbow' && h > 20) {
-        c.font = Math.round(h * 0.32) + 'px system-ui, sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText('🌈', 0, -h * 0.33);
+      // Twin curved crimson neck stripes
+      var stripeCol = special === 'golden' ? '#b45309' : (special === 'rainbow' ? '#ffffff' : '#dc2626');
+      c.fillStyle = stripeCol;
+      c.fillRect(-pw, -ph * 0.77, pw * 2, ph * 0.048);
+      c.fillRect(-pw, -ph * 0.69, pw * 2, ph * 0.042);
+
+      // Glossy vertical specular highlight
+      c.fillStyle = 'rgba(255, 255, 255, 0.52)';
+      c.beginPath();
+      c.ellipse(-pw * 0.28, -ph * 0.36, pw * 0.16, ph * 0.26, 0.08, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.ellipse(-pw * 0.18, -ph * 0.90, pw * 0.12, ph * 0.06, -0.2, 0, Math.PI * 2);
+      c.fill();
+
+      // Golden pin bear crest on belly
+      if (special === 'golden') {
+        c.fillStyle = '#78350f';
+        var by = -ph * 0.34;
+        var br = pw * 0.34;
+        c.beginPath();
+        c.arc(-br * 0.75, by - br * 0.7, br * 0.42, 0, Math.PI * 2);
+        c.arc(br * 0.75, by - br * 0.7, br * 0.42, 0, Math.PI * 2);
+        c.arc(0, by, br, 0, Math.PI * 2);
+        c.fill();
       }
+      c.restore();
+
+      // Animated sparkle glint on special pins
+      if (special === 'golden' || special === 'rainbow') {
+        var gl = 0.55 + 0.45 * Math.sin((now || 0) * 0.008 + sx);
+        c.fillStyle = 'rgba(255, 255, 255, ' + gl + ')';
+        var gx = pw * 0.42, gy = -ph * 0.88, gs = 4.2 * sc * gl;
+        c.beginPath();
+        c.moveTo(gx, gy - gs); c.lineTo(gx + gs * 0.28, gy - gs * 0.28);
+        c.lineTo(gx + gs, gy); c.lineTo(gx + gs * 0.28, gy + gs * 0.28);
+        c.lineTo(gx, gy + gs); c.lineTo(gx - gs * 0.28, gy + gs * 0.28);
+        c.lineTo(gx - gs, gy); c.lineTo(gx - gs * 0.28, gy - gs * 0.28);
+        c.closePath();
+        c.fill();
+      }
+
       c.restore();
     }
 
-    function drawBall(c, sx, sy, r, rot, spin, palIdx, item, now) {
+    function drawBall(c, sx, sy, r, rot, spin, palIdx, item, powerMode, now) {
       var pal = Data.BALL_PALETTES[palIdx % Data.BALL_PALETTES.length];
-      var cy = sy - r * 0.55;
+      if (item === 'big') pal = { main: '#f59e0b', hi: '#fef3c7', dark: '#78350f' };
+      else if (item === 'rocket') pal = { main: '#0ea5e9', hi: '#e0f2fe', dark: '#0c4a6e' };
+      else if (item === 'magnet') pal = { main: '#ec4899', hi: '#fbcfe8', dark: '#831843' };
 
+      var cy = sy - r * 0.36;
       c.save();
-      c.fillStyle = 'rgba(15, 23, 42, 0.46)';
+
+      // Subtle glossy lane reflection under ball
+      c.save();
+      c.globalAlpha = 0.18;
+      var refG = c.createRadialGradient(sx, sy + r * 0.45, r * 0.1, sx, sy + r * 0.45, r * 0.95);
+      refG.addColorStop(0, pal.hi);
+      refG.addColorStop(0.5, pal.main);
+      refG.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = refG;
       c.beginPath();
-      c.ellipse(sx, sy + r * 0.12, r * 0.98, r * 0.36, 0, 0, Math.PI * 2);
+      c.ellipse(sx, sy + r * 0.36, r * 0.85, r * 0.38, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+
+      // Ground contact shadow
+      c.fillStyle = 'rgba(2, 6, 23, 0.48)';
+      c.beginPath();
+      c.ellipse(sx, sy + r * 0.20, r * 0.96, r * 0.36, 0, 0, Math.PI * 2);
       c.fill();
 
-      // Special item or spin aura
-      if (item === 'rocket') {
-        c.strokeStyle = 'rgba(56, 189, 248, 0.88)';
-        c.lineWidth = 3;
-        c.beginPath(); c.arc(sx, cy, r * 1.18, 0, Math.PI * 2); c.stroke();
-      } else if (item === 'magnet') {
-        var mp = 1.15 + 0.15 * Math.sin((now || 0) * 0.012);
-        c.strokeStyle = 'rgba(244, 114, 182, 0.85)';
-        c.lineWidth = 2.5;
-        c.beginPath(); c.arc(sx, cy, r * mp, 0, Math.PI * 2); c.stroke();
-      } else if (item === 'big') {
-        c.strokeStyle = 'rgba(251, 146, 60, 0.85)';
-        c.lineWidth = 3;
-        c.beginPath(); c.arc(sx, cy, r * 1.09, 0, Math.PI * 2); c.stroke();
-      } else if (item === 'cheer') {
-        c.strokeStyle = 'rgba(250, 204, 21, 0.9)';
-        c.lineWidth = 3;
-        c.beginPath(); c.arc(sx, cy, r * 1.14, 0, Math.PI * 2); c.stroke();
-      } else if (Math.abs(spin) >= 0.35) {
-        c.strokeStyle = spin < 0 ? 'rgba(251, 191, 36, 0.65)' : 'rgba(56, 189, 248, 0.65)';
-        c.lineWidth = 2;
-        c.beginPath(); c.arc(sx, cy, r * 1.10, 0, Math.PI * 2); c.stroke();
+      // Power / Item aura
+      if (item === 'rocket' || item === 'big' || item === 'magnet' || powerMode === 'hard') {
+        var auraCol = item === 'rocket' ? 'rgba(56,189,248,0.52)'
+          : (item === 'magnet' ? 'rgba(244,114,182,0.48)'
+          : (item === 'big' ? 'rgba(251,191,36,0.48)' : 'rgba(249,115,22,0.34)'));
+        var auraR = r * (1.16 + 0.06 * Math.sin((now || 0) * 0.012));
+        c.strokeStyle = auraCol;
+        c.lineWidth = Math.max(2, r * 0.12);
+        c.beginPath(); c.arc(sx, cy, auraR, 0, Math.PI * 2); c.stroke();
       }
 
-      var g = c.createRadialGradient(sx - r * 0.32, cy - r * 0.35, r * 0.12, sx, cy, r);
-      g.addColorStop(0, pal.hi);
-      g.addColorStop(0.45, pal.main);
-      g.addColorStop(1, pal.dark);
+      // 3D Pearl/Marble Sphere Shading
+      var g = c.createRadialGradient(sx - r * 0.34, cy - r * 0.36, r * 0.08, sx, cy, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.18, pal.hi);
+      g.addColorStop(0.55, pal.main);
+      g.addColorStop(0.88, pal.dark);
+      g.addColorStop(1, '#020617');
       c.beginPath();
       c.arc(sx, cy, r, 0, Math.PI * 2);
       c.fillStyle = g;
       c.fill();
 
-      // Spin-tilted rotating swirl band + finger holes
+      // Swirling pearl marble ribbons + 3D recessed finger holes
       c.save();
       c.beginPath();
       c.arc(sx, cy, r, 0, Math.PI * 2);
@@ -4911,31 +5519,46 @@ var qrcode = function() {
 
       var spinTilt = (spin || 0) * 0.85;
       var ang = rot || 0;
-      c.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-      c.lineWidth = Math.max(2, r * 0.16);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      c.lineWidth = Math.max(2, r * 0.17);
       c.beginPath();
-      c.ellipse(sx, cy + Math.sin(ang) * r * 0.35, r * 0.95, r * 0.28, spinTilt, 0, Math.PI * 2);
+      c.ellipse(sx, cy + Math.sin(ang) * r * 0.34, r * 0.96, r * 0.26, spinTilt, 0, Math.PI * 2);
       c.stroke();
 
+      c.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+      c.lineWidth = Math.max(1.5, r * 0.10);
+      c.beginPath();
+      c.ellipse(sx, cy - Math.cos(ang * 0.8) * r * 0.28, r * 0.88, r * 0.20, spinTilt + 0.45, 0, Math.PI * 2);
+      c.stroke();
+
+      // 3D recessed finger holes with tiny rim highlight
       var holeDist = r * 0.36;
-      var hr = Math.max(1.8, r * 0.115);
-      c.fillStyle = 'rgba(15, 23, 42, 0.70)';
+      var hr = Math.max(1.9, r * 0.118);
       var holes = [
-        [Math.cos(ang + spinTilt) * holeDist, Math.sin(ang) * holeDist * 0.75],
-        [Math.cos(ang + spinTilt + 0.62) * holeDist, Math.sin(ang + 0.55) * holeDist * 0.75],
-        [Math.cos(ang + spinTilt + 0.31) * (holeDist * 0.42), Math.sin(ang + 0.28) * (holeDist * 0.42) + r * 0.24]
+        [Math.cos(ang + spinTilt) * holeDist, Math.sin(ang) * holeDist * 0.74],
+        [Math.cos(ang + spinTilt + 0.62) * holeDist, Math.sin(ang + 0.55) * holeDist * 0.74],
+        [Math.cos(ang + spinTilt + 0.31) * (holeDist * 0.44), Math.sin(ang + 0.28) * (holeDist * 0.44) + r * 0.24]
       ];
       for (var hi = 0; hi < holes.length; hi++) {
-        c.beginPath();
-        c.arc(sx + holes[hi][0], cy + holes[hi][1], hr, 0, Math.PI * 2);
-        c.fill();
+        var hx = sx + holes[hi][0], hy = cy + holes[hi][1];
+        c.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        c.beginPath(); c.arc(hx, hy + hr * 0.22, hr * 1.06, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(2, 6, 23, 0.82)';
+        c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
       }
+
+      // Soft bottom rim bounce light from maple lane
+      c.strokeStyle = 'rgba(253, 230, 138, 0.26)';
+      c.lineWidth = Math.max(1.5, r * 0.10);
+      c.beginPath();
+      c.arc(sx, cy, r * 0.94, Math.PI * 0.18, Math.PI * 0.82);
+      c.stroke();
       c.restore();
 
-      // Specular gloss highlight
-      c.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      // Crisp studio specular highlight
+      c.fillStyle = 'rgba(255, 255, 255, 0.52)';
       c.beginPath();
-      c.ellipse(sx - r * 0.32, cy - r * 0.34, r * 0.24, r * 0.13, -0.6, 0, Math.PI * 2);
+      c.ellipse(sx - r * 0.32, cy - r * 0.35, r * 0.24, r * 0.12, -0.62, 0, Math.PI * 2);
       c.fill();
 
       c.restore();
@@ -4943,188 +5566,263 @@ var qrcode = function() {
 
     function drawBowlerChar(c, cs, powerMode, reduced, now) {
       if (!cs || !isFinite(cs.x)) return;
-      var ch = (Data.charById ? Data.charById(cs.charId) : null) || { id: 'bowler', fur: '#fde68a', ear: '#0284c7', jersey: '#0ea5e9', accent: '#e0f2fe' };
-      var mode = cs.mode || 'idle'; // 'idle' | 'windup' | 'throw' | 'rolling' | 'cheer' | 'sad'
+      var ch = (Data.charById ? Data.charById(cs.charId) : null) || { id: 'bowler', fur: '#fde68a', ear: '#0284c7', jersey: '#0ea5e9', accent: '#e0f2fe', color: '#38bdf8' };
+      var mode = cs.mode || 'idle';
       var prog = isFinite(cs.progress) ? Math.max(0, Math.min(1, cs.progress)) : 0;
       var t = (now || 0) * 0.001;
+      var ink = '#1e1b4b';
+      var isFront = (mode === 'cheer');
 
-      // Keep character positioned cleanly behind foul line; shift slightly aside & fade during rolling for clear view
-      var sideShift = mode === 'rolling' ? (cs.x >= 0 ? 0.24 : -0.24) : -0.14;
+      var sideShift = mode === 'rolling' ? (cs.x >= 0 ? 0.25 : -0.25) : -0.15;
       var charX = Math.max(-0.88, Math.min(0.88, cs.x + sideShift));
-      var charY = mode === 'throw' ? (-0.01 + prog * 0.03) : -0.045;
+      var charY = mode === 'throw' ? (-0.008 + prog * 0.032) : -0.046;
       var p = project(charX, charY);
       if (!isFinite(p.x) || !isFinite(p.y)) return;
 
-      var sc = Math.max(0.75, Math.min(1.25, H / 520)) * p.s;
+      var sc = Math.max(0.78, Math.min(1.26, H / 510)) * p.s;
+      var breath = reduced ? 0 : Math.sin(t * 3.8);
       var bob = reduced ? 0 : (
-        mode === 'cheer' ? -Math.abs(Math.sin(t * 11)) * 16 * sc :
-        mode === 'sad' ? 4 * sc :
-        mode === 'windup' ? 3 * sc :
-        Math.sin(t * 4.2) * 2.2 * sc
+        mode === 'cheer' ? -Math.abs(Math.sin(t * 11)) * 18 * sc :
+        mode === 'sad' ? 4.5 * sc :
+        mode === 'windup' ? 4.0 * sc :
+        breath * 1.8 * sc
       );
-      var alpha = mode === 'rolling' ? 0.42 : 0.96;
+      var sway = reduced ? 0 : Math.sin(t * (mode === 'cheer' ? 14 : 4.6));
+      var alpha = mode === 'rolling' ? 0.44 : 0.98;
 
       c.save();
       c.globalAlpha = alpha;
       c.translate(p.x, p.y + bob);
       c.scale(sc, sc);
 
-      // Power aura during windup / hard throw
+      // Power charge aura during windup / throw
       if ((mode === 'windup' || mode === 'throw') && !reduced) {
-        var auraCol = powerMode === 'hard' ? 'rgba(249,115,22,0.45)' : (powerMode === 'soft' ? 'rgba(52,211,153,0.38)' : 'rgba(56,189,248,0.36)');
-        c.fillStyle = auraCol;
+        var auraCol = powerMode === 'hard' ? 'rgba(249,115,22,0.42)' : (powerMode === 'soft' ? 'rgba(52,211,153,0.34)' : 'rgba(56,189,248,0.34)');
+        var ag = c.createRadialGradient(0, -28, 6, 0, -28, powerMode === 'hard' ? 42 : 34);
+        ag.addColorStop(0, auraCol);
+        ag.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = ag;
         c.beginPath();
-        c.ellipse(0, -24, 30 + (powerMode === 'hard' ? 6 : 0), 34, 0, 0, Math.PI * 2);
+        c.arc(0, -28, powerMode === 'hard' ? 42 : 34, 0, Math.PI * 2);
         c.fill();
       }
 
-      // Ground shadow
-      c.fillStyle = 'rgba(2, 6, 23, 0.42)';
+      // Ground ambient shadow
+      c.fillStyle = 'rgba(2, 6, 23, 0.46)';
       c.beginPath();
-      c.ellipse(0, 6, 20, 7, 0, 0, Math.PI * 2);
+      c.ellipse(0, 7, 22, 7.5, 0, 0, Math.PI * 2);
       c.fill();
 
-      // Feet (bowling shoes)
-      var stepOff = mode === 'throw' ? prog * 6 : (mode === 'windup' ? -3 : 0);
-      c.fillStyle = '#1e293b';
-      c.beginPath();
-      c.ellipse(-8, 2 - stepOff * 0.5, 7, 4.5, 0, 0, Math.PI * 2);
-      c.ellipse(8, 2 + stepOff * 0.5, 7, 4.5, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#f8fafc';
-      c.fillRect(-13, 1 - stepOff * 0.5, 10, 2);
-      c.fillRect(3, 1 + stepOff * 0.5, 10, 2);
-
-      // Cute character tail (rear view detail!)
-      var wag = reduced ? 0 : Math.sin(t * (mode === 'cheer' ? 16 : 6)) * 5;
-      if (ch.id === 'konta' || ch.id === 'nyako' || ch.id === 'pochita') {
+      // 3D Two-Tone Bowling Shoes
+      var stepOff = mode === 'throw' ? prog * 7 : (mode === 'windup' ? -3.5 : 0);
+      for (var fi = -1; fi <= 1; fi += 2) {
+        var fx = fi * 9;
+        var fy = 2 + (fi > 0 ? stepOff * 0.55 : -stepOff * 0.55);
         c.save();
-        c.strokeStyle = ch.fur;
-        c.lineWidth = ch.id === 'konta' ? 8 : 5;
-        c.lineCap = 'round';
-        c.beginPath();
-        c.moveTo(0, -10);
-        c.quadraticCurveTo(14 + wag, -14, 16 + wag * 1.2, -24);
-        c.stroke();
-        if (ch.id === 'konta') {
-          c.fillStyle = '#ffffff';
-          c.beginPath(); c.arc(16 + wag * 1.2, -24, 4, 0, Math.PI * 2); c.fill();
-        }
+        c.translate(fx, fy);
+        // White rubber sole
+        c.fillStyle = '#f8fafc';
+        c.beginPath(); c.ellipse(0, 1.8, 8.2, 4.6, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = ink; c.lineWidth = 1.3; c.stroke();
+        // Shoe upper
+        var sg = c.createLinearGradient(0, -5, 0, 2);
+        sg.addColorStop(0, fi < 0 ? '#dc2626' : '#1e293b');
+        sg.addColorStop(1, '#0f172a');
+        c.fillStyle = sg;
+        c.beginPath(); c.ellipse(0, -0.5, 7.4, 4.2, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+        // Accent stripe
+        c.fillStyle = '#fde68a';
+        c.fillRect(-4, -1.5, 8, 1.8);
         c.restore();
-      } else if (ch.id === 'mimi' || ch.id === 'fuusan') {
-        c.fillStyle = ch.id === 'mimi' ? '#ffffff' : ch.ear;
-        c.beginPath(); c.arc(0, -9, ch.id === 'mimi' ? 5.5 : 4.5, 0, Math.PI * 2); c.fill();
       }
 
-      // Torso (bowling jersey, slight forward lean during windup/throw)
-      var lean = mode === 'windup' ? -0.10 : (mode === 'throw' ? 0.12 : (mode === 'sad' ? 0.16 : 0));
+      // Species-specific Tails (drawn behind torso in rear view)
+      if (!isFront) {
+        var wag = sway * (mode === 'sad' ? 1.5 : 6.5);
+        if (ch.id === 'konta') {
+          // Big fluffy white-tipped fox tail
+          c.save();
+          c.translate(2, -10);
+          c.rotate(wag * 0.045);
+          var ftg = c.createLinearGradient(0, 0, 22, -18);
+          ftg.addColorStop(0, '#c2410c');
+          ftg.addColorStop(0.62, '#fb923c');
+          ftg.addColorStop(0.68, '#ffffff');
+          ftg.addColorStop(1, '#f8fafc');
+          c.fillStyle = ftg;
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.bezierCurveTo(14, 2, 26, -8, 22, -22);
+          c.bezierCurveTo(14, -24, 6, -12, 0, -5);
+          c.closePath();
+          c.fill();
+          c.strokeStyle = ink; c.lineWidth = 1.5; c.stroke();
+          c.restore();
+        } else if (ch.id === 'nyako') {
+          // Graceful curved striped cat tail
+          c.save();
+          c.strokeStyle = ink; c.lineWidth = 7.5; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(15 + wag, -13, 18 + wag * 1.2, -27); c.stroke();
+          c.strokeStyle = ch.fur; c.lineWidth = 4.8;
+          c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(15 + wag, -13, 18 + wag * 1.2, -27); c.stroke();
+          c.strokeStyle = ch.ear; c.lineWidth = 4.8; c.setLineDash([3, 4]);
+          c.beginPath(); c.moveTo(4, -11); c.quadraticCurveTo(15 + wag, -13, 18 + wag * 1.2, -27); c.stroke();
+          c.restore();
+        } else if (ch.id === 'pochita') {
+          // Wagging puppy tail
+          c.save();
+          c.strokeStyle = ink; c.lineWidth = 7; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(12 + wag, -14, 13 + wag * 1.3, -23); c.stroke();
+          c.strokeStyle = ch.fur; c.lineWidth = 4.5;
+          c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(12 + wag, -14, 13 + wag * 1.3, -23); c.stroke();
+          c.restore();
+        } else if (ch.id === 'mimi' || ch.id === 'fuusan') {
+          // Cute fluffy round pom-tail
+          var tr = ch.id === 'mimi' ? 6.5 : 5.2;
+          var tg = c.createRadialGradient(-1.5, -11, 1, 0, -9, tr);
+          tg.addColorStop(0, ch.id === 'mimi' ? '#ffffff' : shadeHex(ch.fur, 30));
+          tg.addColorStop(1, ch.id === 'mimi' ? '#cbd5e1' : ch.ear);
+          c.fillStyle = tg;
+          c.beginPath(); c.arc(0, -9, tr, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
+        }
+      }
+
+      // Torso & Arms with athletic lean
+      var lean = mode === 'windup' ? -0.13 : (mode === 'throw' ? 0.16 : (mode === 'sad' ? 0.18 : 0));
       c.save();
       c.rotate(lean);
 
-      c.fillStyle = ch.jersey;
-      roundRect(c, -16, -38, 32, 34, 12);
-      c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.35)';
-      c.lineWidth = 1.5;
-      c.stroke();
-
-      // Jersey back stripe & collar
-      c.fillStyle = ch.accent || '#fef3c7';
-      c.fillRect(-14, -22, 28, 5);
-      c.fillStyle = 'rgba(15,23,42,0.35)';
-      c.fillRect(-10, -38, 20, 4);
-
       // Left arm (balance / banzai)
       c.save();
-      c.translate(-15, -31);
-      var lArmAng = mode === 'cheer' ? -2.45 : (mode === 'throw' ? 0.65 : (mode === 'windup' ? 0.45 : (mode === 'sad' ? 0.15 : 0.28)));
+      c.translate(-15.5, -31);
+      var lArmAng = mode === 'cheer' ? -2.45 : (mode === 'throw' ? 0.72 : (mode === 'windup' ? 0.55 : (mode === 'sad' ? 0.15 : 0.28)));
       c.rotate(lArmAng);
-      c.fillStyle = ch.fur;
-      roundRect(c, -5, 0, 9, 20, 4.5);
-      c.fill();
+      // Sleeve cuff
+      c.fillStyle = ch.jersey;
+      roundRect(c, -5.5, -1, 10.5, 9, 4.5);
+      c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
+      // Forearm
+      var armG = c.createLinearGradient(-4, 4, 5, 20);
+      armG.addColorStop(0, shadeHex(ch.fur, 22));
+      armG.addColorStop(1, shadeHex(ch.fur, -18));
+      c.fillStyle = armG;
+      roundRect(c, -4.5, 6, 8.8, 15, 4.4);
+      c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
       c.restore();
 
-      // Right throwing arm (cradles -> swings back in windup -> swings forward-up in throw!)
+      // Right throwing arm (cradles -> swings back in windup -> high follow-through on throw)
       c.save();
-      c.translate(15, -31);
+      c.translate(15.5, -31);
       var rArmAng = mode === 'cheer' ? 2.45 :
-        mode === 'windup' ? (-0.55 - (cs.windupAmt || 0.5) * 0.85) :
-        mode === 'throw' ? (-1.2 + prog * 2.95) :
+        mode === 'windup' ? (-0.65 - (cs.windupAmt || 0.5) * 0.95) :
+        mode === 'throw' ? (-1.25 + prog * 3.15) :
         mode === 'sad' ? -0.15 : -0.35;
       c.rotate(rArmAng);
-      c.fillStyle = ch.fur;
-      roundRect(c, -4, 0, 9, 22, 4.5);
-      c.fill();
+      c.fillStyle = ch.jersey;
+      roundRect(c, -5, -1, 10.5, 9, 4.5);
+      c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
+      var rArmG = c.createLinearGradient(-4, 4, 5, 22);
+      rArmG.addColorStop(0, shadeHex(ch.fur, 22));
+      rArmG.addColorStop(1, shadeHex(ch.fur, -18));
+      c.fillStyle = rArmG;
+      roundRect(c, -4.2, 6, 8.8, 16, 4.4);
+      c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
       c.restore();
 
-      // Head (back / 3-quarter rear view with species-specific ears/cap)
-      var headY = mode === 'sad' ? -46 : -50;
-      c.save();
-      c.translate(0, headY);
-
-      if (ch.id === 'fuusan') {
-        // Round bear ears
-        c.fillStyle = ch.ear;
-        c.beginPath(); c.arc(-13, -11, 7, 0, Math.PI * 2); c.arc(13, -11, 7, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#fde68a';
-        c.beginPath(); c.arc(-13, -11, 3.5, 0, Math.PI * 2); c.arc(13, -11, 3.5, 0, Math.PI * 2); c.fill();
-      } else if (ch.id === 'mimi') {
-        // Tall bunny ears
-        c.fillStyle = ch.fur;
-        c.beginPath(); c.ellipse(-8, -22, 5, 13, -0.15, 0, Math.PI * 2); c.ellipse(8, -22, 5, 13, 0.15, 0, Math.PI * 2); c.fill();
-        c.fillStyle = ch.ear;
-        c.beginPath(); c.ellipse(-8, -21, 2.5, 8.5, -0.15, 0, Math.PI * 2); c.ellipse(8, -21, 2.5, 8.5, 0.15, 0, Math.PI * 2); c.fill();
-      } else if (ch.id === 'nyako' || ch.id === 'konta') {
-        // Pointed cat / fox ears
-        c.fillStyle = ch.ear;
-        c.beginPath();
-        c.moveTo(-15, -6); c.lineTo(-10, -22); c.lineTo(-2, -12); c.closePath();
-        c.moveTo(15, -6); c.lineTo(10, -22); c.lineTo(2, -12); c.closePath();
-        c.fill();
-      } else if (ch.id === 'pochita') {
-        // Floppy puppy ears
-        c.fillStyle = ch.ear;
-        c.beginPath(); c.ellipse(-16, 1, 5.5, 11, 0.25, 0, Math.PI * 2); c.ellipse(16, 1, 5.5, 11, -0.25, 0, Math.PI * 2); c.fill();
-      } else if (ch.id === 'robomi') {
-        // Robot antenna
-        c.strokeStyle = '#38bdf8'; c.lineWidth = 2.5;
-        c.beginPath(); c.moveTo(0, -14); c.lineTo(0, -24); c.stroke();
-        c.fillStyle = '#fde047';
-        c.beginPath(); c.arc(0, -25, 3.5, 0, Math.PI * 2); c.fill();
-      }
-
-      // Main head sphere
-      c.fillStyle = ch.fur;
-      c.beginPath();
-      c.arc(0, 0, 15.5, 0, Math.PI * 2);
+      // 3D Shaded Collared Bowling Shirt
+      var jg = c.createLinearGradient(-17, -38, 17, -4);
+      jg.addColorStop(0, shadeHex(ch.jersey, 30));
+      jg.addColorStop(0.5, ch.jersey);
+      jg.addColorStop(1, shadeHex(ch.jersey, -36));
+      c.fillStyle = jg;
+      roundRect(c, -16.5, -39, 33, 35, 11);
       c.fill();
-      c.strokeStyle = 'rgba(15,23,42,0.35)';
-      c.lineWidth = 1.4;
+      c.strokeStyle = ink;
+      c.lineWidth = 1.6;
       c.stroke();
 
-      // Bowler cap for default bowler
-      if (ch.id === 'bowler') {
-        c.fillStyle = '#0284c7';
-        c.beginPath(); c.arc(0, -3, 16, Math.PI, 0); c.fill();
+      // Shirt side piping, chest/back stripe & collar
+      c.save();
+      roundRect(c, -16.5, -39, 33, 35, 11);
+      c.clip();
+      // Horizontal racing stripe
+      c.fillStyle = ch.accent || '#fef3c7';
+      c.fillRect(-17, -23, 34, 6);
+      c.fillStyle = 'rgba(15,23,42,0.22)';
+      c.fillRect(-17, -17, 34, 1.5);
+      // Hem band
+      c.fillStyle = shadeHex(ch.jersey, -48);
+      c.fillRect(-17, -8, 34, 5);
+      c.restore();
+
+      // Crisp folded shirt collar
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.moveTo(-10, -39); c.lineTo(0, -33); c.lineTo(10, -39);
+      c.lineTo(7, -41); c.lineTo(-7, -41);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = ink; c.lineWidth = 1.2; c.stroke();
+
+      // Pochita's red dog collar
+      if (ch.id === 'pochita') {
+        c.fillStyle = '#ef4444';
+        roundRect(c, -11, -39.5, 22, 4.2, 2);
+        c.fill();
         c.fillStyle = '#fde047';
-        c.fillRect(-15, -4, 30, 3.5);
-      } else if (ch.id === 'robomi') {
-        c.fillStyle = '#0284c7';
-        c.fillRect(-12, -5, 24, 6);
+        c.beginPath(); c.arc(0, -36.5, 2.4, 0, Math.PI * 2); c.fill();
       }
 
-      // Reaction sparkles / sweat drop
+      // Back emblem (star for ふーさん, heart for ミミ, core for ロボミ, "01" for ボウラー)
+      if (!isFront) {
+        c.fillStyle = '#fef9c3';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        if (ch.id === 'fuusan') {
+          c.font = '900 11px system-ui, sans-serif';
+          c.fillText('★', 0, -28);
+        } else if (ch.id === 'mimi') {
+          c.font = '900 10px system-ui, sans-serif';
+          c.fillStyle = '#fce7f3';
+          c.fillText('♥', 0, -28);
+        } else if (ch.id === 'robomi') {
+          c.fillStyle = '#38bdf8';
+          c.beginPath(); c.arc(0, -28, 4, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#e0f2fe';
+          c.beginPath(); c.arc(0, -28, 2, 0, Math.PI * 2); c.fill();
+        } else if (ch.id === 'bowler') {
+          c.font = '900 9.5px system-ui, sans-serif';
+          c.fillText('01', 0, -28);
+        }
+      }
+
+      // Head (3D sculpted + species ears/cap; turns to show happy face on cheer!)
+      var headY = mode === 'sad' ? -47 : -51.5;
+      c.save();
+      c.translate(0, headY);
+      var hr = 16;
+      drawCharHeadDecor(c, ch, hr, sway, isFront);
+      if (isFront) {
+        drawCharFaceFeatures(c, ch, hr, 'happy');
+      }
+
+      // Reaction sparkles / comic sweatdrop
       if (mode === 'cheer' && !reduced) {
         c.fillStyle = '#fde047';
         c.font = 'bold 14px system-ui, sans-serif';
         c.textAlign = 'center';
-        c.fillText('✨', -22, -16);
-        c.fillText('🎉', 22, -16);
+        c.fillText('✨', -23, -15);
+        c.fillText('🎉', 23, -15);
       } else if (mode === 'sad') {
         c.fillStyle = '#38bdf8';
         c.beginPath();
-        c.arc(17, -6, 3.5, 0, Math.PI * 2);
+        c.moveTo(17, -11);
+        c.quadraticCurveTo(21, -5, 17, -2);
+        c.quadraticCurveTo(13, -5, 17, -11);
         c.fill();
+        c.strokeStyle = ink; c.lineWidth = 1; c.stroke();
       }
 
       c.restore(); // head
@@ -5143,19 +5841,17 @@ var qrcode = function() {
 
       c.save();
       c.globalAlpha = alpha;
-      c.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      c.fillStyle = 'rgba(15, 23, 42, 0.86)';
       roundRect(c, gx - 4, gy - 18, gw + 8, gh + 36, 9);
       c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.22)';
+      c.strokeStyle = 'rgba(251,191,36,0.35)';
       c.lineWidth = 1.2;
       c.stroke();
 
-      // Track
       c.fillStyle = 'rgba(255,255,255,0.12)';
       roundRect(c, gx, gy, gw, gh, 6);
       c.fill();
 
-      // Fill gradient (emerald -> sky -> amber -> fiery red)
       var fh = Math.max(6, gh * val);
       var gGrad = c.createLinearGradient(0, gy + gh, 0, gy);
       gGrad.addColorStop(0, '#34d399');
@@ -5199,6 +5895,7 @@ var qrcode = function() {
       getSize: function () { return { w: W, h: H }; }
     };
   }
+
 
   /* ===== Background Confetti System (drawn BEHIND text via z-index) ===== */
   function createConfetti(canvas) {
@@ -5278,7 +5975,8 @@ var qrcode = function() {
   root.FBSound = FBSound;
   root.FBRender = {
     createRenderer: createRenderer,
-    createConfetti: createConfetti
+    createConfetti: createConfetti,
+    drawCharPortrait: drawCharPortrait
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -5486,8 +6184,8 @@ var qrcode = function() {
     else if (streak === 1) { hl = '✨ ダブルのチャンス！'; sub = 'いいリズム！ポケットを狙おう'; }
     else if (upCount < 10) { hl = '🎯 スペアチャンス！（残り' + upCount + '本）'; sub = '残りのピンを確実に仕留めよう！'; }
     else if (selPower === 'hard') {
-      hl = '🔥 豪速モード！ピンを吹き飛ばせ！';
-      sub = '33〜40km/hの強烈ストレート＆爆発弾き！';
+      hl = '🔥 豪速モード！角度をつけてポケットへ！';
+      sub = '33〜40km/h！ど真ん中ストレートは割れやすいよ';
     } else if (selPower === 'soft' && Math.abs(spinSetting) >= 0.25) {
       hl = '🍃 ソフトカーブ職人モード！';
       sub = 'ゆっくり転がって後半で大きくキレるよ！';
@@ -5501,7 +6199,7 @@ var qrcode = function() {
       hl = '✨ ダブルスコアフレーム！';
       sub = 'ストライクで大量得点のチャンス！';
     }
-    monitorState = { emoji: p.emoji || '🐻', headline: hl, subline: sub };
+    monitorState = { emoji: p.emoji || '🐻', charId: p.charId || 'bowler', mood: streak >= 1 ? 'happy' : 'normal', headline: hl, subline: sub };
   }
 
   function isMyTurn() {
@@ -5715,6 +6413,8 @@ var qrcode = function() {
     var pModeInfo = Data.POWER_MODES[result.params.powerMode] || Data.POWER_MODES.normal;
     monitorState = {
       emoji: pBefore.emoji || '🐻',
+      charId: pBefore.charId || 'bowler',
+      mood: 'normal',
       headline: result.params.powerMode === 'hard' ? '🔥 豪速ショット！！' : (Math.abs(result.params.spin) >= 0.35 ? '🌀 ナイスカーブ！' : '🎳 いい球だ！'),
       subline: result.sim.speedKmh + ' km/h（' + pModeInfo.name + '）｜' + curveTxt
     };
@@ -5747,6 +6447,7 @@ var qrcode = function() {
     if (!animState) return;
     var res = animState.result;
     var lastFrame = res.sim.frames[res.sim.frames.length - 1];
+    var animCharId = animState.charId || 'bowler';
     animState = null;
     Snd.stopRoll();
 
@@ -5765,6 +6466,8 @@ var qrcode = function() {
       }
       monitorState = {
         emoji: '🐻',
+        charId: animCharId,
+        mood: 'happy',
         headline: res.strikeStreak >= 3 ? '🔥 圧巻の' + res.callout : '🎉 お見事ストライク！',
         subline: res.sim.speedKmh + ' km/h｜' + spinLabelText(res.params.spin)
       };
@@ -5773,14 +6476,14 @@ var qrcode = function() {
       charMotion = { mode: 'cheer', startTs: performance.now(), dur: 950, windupAmt: 0 };
       Snd.spare();
       if (!reducedMotion) renderer.addShockwave(0, 0.84, '#38bdf8', false);
-      monitorState = { emoji: '🐻', headline: '👏 ナイススペア！', subline: res.sim.speedKmh + ' km/h｜完璧なカバー！' };
+      monitorState = { emoji: '🐻', charId: animCharId, mood: 'happy', headline: '👏 ナイススペア！', subline: res.sim.speedKmh + ' km/h｜完璧なカバー！' };
       showCutin(res.callout, subParts.join(' '), true, false);
     } else if (res.gutter) {
       charMotion = { mode: 'sad', startTs: performance.now(), dur: 950, windupAmt: 0 };
-      monitorState = { emoji: '😅', headline: '💦 あっ、ガター！', subline: '次はカーブか立ち位置を調整しよう' };
+      monitorState = { emoji: '😅', charId: animCharId, mood: 'sad', headline: '💦 あっ、ガター！', subline: '次はカーブか立ち位置を調整しよう' };
       showCutin('GUTTER...', subParts.join(' '), false, false);
     } else {
-      monitorState = { emoji: '🐻', headline: res.pinsDown + '本倒した！', subline: res.sim.speedKmh + ' km/h｜' + spinLabelText(res.params.spin) };
+      monitorState = { emoji: '🐻', charId: animCharId, mood: res.isSplit ? 'sad' : 'normal', headline: res.isSplit ? '⚡ スプリット！残り' + (10 - res.pinsDown) + '本' : (res.pinsDown + '本倒した！'), subline: res.sim.speedKmh + ' km/h｜' + spinLabelText(res.params.spin) };
       showCutin(res.callout, subParts.join(' '), res.goldenHit, false);
     }
 
@@ -6230,8 +6933,14 @@ var qrcode = function() {
 
   function renderMyCharStrip() {
     $('myCharStrip').innerHTML = Data.ALL_CHARS.map(function (c) {
-      return '<button type="button" class="char-pill' + (selMyChar === c.id ? ' on' : '') + '" data-mychar="' + c.id + '">' + c.emoji + ' ' + c.name + '</button>';
+      return '<button type="button" class="char-pill' + (selMyChar === c.id ? ' on' : '') + '" data-mychar="' + c.id + '"><canvas class="char-av" width="52" height="52" data-av="' + c.id + '"></canvas><span>' + c.name + '</span></button>';
     }).join('');
+    if (window.FBRender && window.FBRender.drawCharPortrait) {
+      $('myCharStrip').querySelectorAll('canvas[data-av]').forEach(function (cv) {
+        var c2 = cv.getContext('2d');
+        if (c2) window.FBRender.drawCharPortrait(c2, 26, 26, 23, cv.dataset.av, selMyChar === cv.dataset.av ? 'happy' : 'normal');
+      });
+    }
     $('myCharStrip').querySelectorAll('[data-mychar]').forEach(function (b) {
       b.onclick = function () {
         Snd.click();
