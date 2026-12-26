@@ -31,11 +31,18 @@ window.hatchWidget={getState:function(d){try{var v=localStorage.getItem('foo-kar
 #kart51 .item{background:linear-gradient(180deg,#9ca3af,#6b7280)}
 #kart51 .item.ready{background:linear-gradient(180deg,#f472b6,#be185d);animation:kart51pulse .7s infinite alternate}
 @keyframes kart51pulse{from{filter:brightness(1)}to{filter:brightness(1.28)}}
-#kart51 .row{display:flex;gap:8px;margin-top:10px}
-#kart51 .start{flex:1;border:none;border-radius:16px;padding:11px;font-size:17px;font-weight:900;color:#fff;background:linear-gradient(90deg,#f43f5e,#f59e0b);cursor:pointer;box-shadow:0 6px 16px rgba(244,63,94,.38)}
-#kart51 .start:active{transform:translateY(2px)}
-#kart51 .start:disabled{opacity:.55}
-#kart51 .result{font-size:14px;line-height:1.7;padding:8px 2px 0;white-space:pre-line;font-weight:600}
+#kart51 .sticky-actions{width:100%;display:flex;flex-direction:column;align-items:center}
+#kart51 .screen.compact{padding:12px 14px 14px}
+#kart51 .screen.compact h2{font-size:22px;margin:2px 0}
+#kart51 .screen.compact .net-box{padding:8px 10px;margin:4px 0}
+#kart51 .screen.compact .qr-wrap{width:104px;height:104px;margin:2px auto 5px;padding:6px}
+#kart51 .screen.compact .net-code{font-size:23px;margin:0 0 2px}
+#kart51 .screen.compact .seat-item{padding:5px 9px}
+#kart51 .screen.compact .menuBtn{padding:13px}
+#kart51 .screen.compact .seat-list{margin-top:4px}
+#kart51 .res-stand{width:100%;display:flex;flex-direction:column;gap:4px;margin:4px 0}
+#kart51 .res-stand .res-row{font-size:12px;padding:5px 10px}
+#kart51 .res-head{font-size:40px;font-weight:900;color:#fde047;margin:2px 0}
 #kart51 .stage{position:relative;flex:1;min-height:0}
 #kart51 .screen{position:absolute;inset:0;border-radius:16px;background:linear-gradient(180deg,rgba(12,10,40,.88),rgba(30,16,70,.92));color:#fff;display:flex;flex-direction:column;align-items:center;padding:26px 18px;overflow:auto;z-index:5}
 #kart51 .screen h2{margin:6px 0 2px;font-size:30px;font-weight:900;letter-spacing:.02em}
@@ -85,8 +92,6 @@ window.hatchWidget={getState:function(d){try{var v=localStorage.getItem('foo-kar
   <button class="btn drift" data-key="drift">ドリフト</button>
   <button class="btn item" id="kart51-item" data-key="item">アイテムなし</button>
 </div>
-<div class="row"><button class="start" id="kart51-start">カップ戦スタート</button></div>
-<div class="result" id="kart51-result"></div>
 <div class="hint">コース外は減速、水に落ちるとほぼ止まる。コース内を走るのが原則！</div>
 </div>
 <div class="toast" id="kart51-toast" role="status" aria-live="polite"></div>
@@ -3220,7 +3225,6 @@ var qrcode = function() {
 <script>
 (function(){
 var cv=document.getElementById('kart51-canvas'),ctx=cv.getContext('2d');
-var startBtn=document.getElementById('kart51-start'),resultEl=document.getElementById('kart51-result');
 var bestEl=document.getElementById('kart51-best'),itemBtn=document.getElementById('kart51-item');
 var courseEl=document.getElementById('kart51-course');
 var W=760,H=1040,SCALE=1.2,frameNow=0;
@@ -3592,8 +3596,7 @@ function useItem(){
 }
 function startRace(){
  ensureAudio();if(actx.state==='suspended')actx.resume();
- resetRace();mode='count';countT=3.4;lastCount=9;resultEl.textContent='';
- startBtn.textContent='レース中…';startBtn.disabled=true;
+ resetRace();mode='count';countT=3.4;lastCount=9;
  bgmNext=actx.currentTime+3.4;bgmStep=0;
 }
 function onStartClick(){
@@ -3630,6 +3633,7 @@ function finishRace(){
  });
  state.cupRace++;
  var cupDone=state.cupRace>=5;
+ var cupRaceShown=state.cupRace;
  var standings=Object.keys(state.cup).map(function(k){
   return{name:k==='player'?myName:CHARS[k].label,pts:state.cup[k],player:k==='player'};
  }).sort(function(a,b){return b.pts-a.pts;});
@@ -3641,11 +3645,7 @@ function finishRace(){
  }
  try{window.hatchWidget.setState(state);}catch(e){}
  showBest();
- resultEl.textContent='結果（'+COURSES[course].label+'）：'+finishPos+'位 / 8台　'+CUP_POINTS[finishPos-1]+'点　タイム '+fmtTime(raceTime)+
-  (bestLap?'　ベストラップ '+fmtTime(bestLap):'')+'　コイン '+coins+'枚\n'+msg+cupText+
-  '\n次は'+(finalOnly?'レインボーロード（ファイナルだけ）':COURSES[COURSE_ORDER[raceCount%5]].label)+'だよ';
- startBtn.textContent='次のコースでレース';
- startBtn.disabled=false;
+ offlineResultsScreen({cupDone:cupDone,standings:standings,cupRace:cupRaceShown,msg:msg});
  beep(784,.16,.15);beep(988,.16,.15,'square',.16);beep(1318,.3,.15,'square',.32);
 }
 function addOuen(n){
@@ -6108,8 +6108,7 @@ var NET={
   if(actx&&actx.state==='suspended')actx.resume();
   resetRace(msg.slots);
   mode='count';
-  countT=3.4;lastCount=9;resultEl.textContent='';
-  startBtn.textContent='オンライン対戦中…';startBtn.disabled=true;
+  countT=3.4;lastCount=9;
   if(actx){bgmNext=actx.currentTime+3.4;bgmStep=0;}
 
   NET.syncTimer=setInterval(function(){
@@ -6264,16 +6263,15 @@ var NET={
   finishPos=myRow?myRow.rank:rank();
   if(finishPos<=3){cheer();spawnConfetti();}
   beep(784,.16,.15);beep(988,.16,.15,'square',.16);beep(1318,.3,.15,'square',.32);
-  startBtn.textContent='結果表示中';startBtn.disabled=true;
   onlineResultsScreen(res);
  }
 };
 
 var screenEl=document.getElementById('kart51-screen');
-function showScreen(html){screenEl.innerHTML=html;screenEl.style.display='flex';}
+function showScreen(html,compact){screenEl.innerHTML=html;screenEl.style.display='flex';screenEl.classList.toggle('compact',!!compact);screenEl.scrollTop=0;}
 function hideScreen(){screenEl.style.display='none';}
 
-function homeScreen(){startBtn.textContent='カップ戦スタート';startBtn.disabled=false;
+function homeScreen(){
  NET.returnToLobbyAfterPick=false;
  showScreen(
   '<div class="brand-pill">ふらっとgames</div>'+
@@ -6340,7 +6338,7 @@ function onlineEntryScreen(prefillCode){
  });
 }
 
-function lobbyScreen(){startBtn.textContent='オンラインロビー中';startBtn.disabled=true;
+function lobbyScreen(){
  var snap=NET.lobbySnap||{code:NET.room||'',cc:ccClass,raceMode:'cup',course:course,cupRaceIndex:0,humans:[]};
  var isHost=NET.role==='host';
  var humans=snap.humans||[];
@@ -6391,15 +6389,15 @@ function lobbyScreen(){startBtn.textContent='オンラインロビー中';startB
   (isHost?'<div class="net-box" style="text-align:center"><div class="qr-wrap" id="kart51-qr"></div><button class="mini-btn pri" id="kart51-copy-url" style="width:100%">📋 招待URLをコピー</button></div>':'')+
   '<div class="net-box">'+
    '<div class="net-row" style="justify-content:space-between;margin-bottom:4px">'+
-    '<span style="font-size:12px;font-weight:800">参加メンバー（'+humans.length+'/4人 ＋ CPU '+cpuCount+'台 ＝ 8台）</span>'+
+    '<span style="font-size:12px;font-weight:800;line-height:1.35">メンバー '+humans.length+'/4人＋CPU '+cpuCount+'台＝8台</span>'+
     '<button class="mini-btn" id="kart51-lob-pick">キャラ変更</button>'+
    '</div>'+
    '<div class="seat-list" id="kart51-seat-list">'+seatsHtml+'</div>'+
   '</div>'+
   settingsHtml+
-  (isHost?'<button class="menuBtn" id="kart51-lob-start" style="background:linear-gradient(90deg,#f43f5e,#f59e0b)">🏁 レーススタート！（8台）</button>':
+  (isHost?'<div class="sticky-actions"><button class="menuBtn" id="kart51-lob-start" style="background:linear-gradient(90deg,#f43f5e,#f59e0b)">🏁 レーススタート！（8台）</button></div>':
    '<div class="tag" style="margin-top:8px">ホストがスタートするのを待っています…</div>')
- );
+ ,true);
 
  if(isHost&&typeof window.qrcode==='function'){
   try{
@@ -6475,8 +6473,8 @@ function onlineResultsScreen(res){
   '<div class="net-box"><div class="res-list">'+rowsHtml+'</div></div>'+
   cupHtml+
   (isHost?
-   '<button class="menuBtn" id="kart51-next-race" style="background:linear-gradient(90deg,#f43f5e,#f59e0b)">'+(res.raceMode==='cup'&&!res.cupDone?'🏁 次のレースへ（全員一斉）':'🏁 もう1レース（全員一斉）')+'</button>'+
-   '<button class="mini-btn" id="kart51-back-lob" style="margin-top:6px">🏠 ロビーへもどる</button>':
+   '<div class="sticky-actions"><button class="menuBtn" id="kart51-next-race" style="background:linear-gradient(90deg,#f43f5e,#f59e0b)">'+(res.raceMode==='cup'&&!res.cupDone?'🏁 次のレースへ（全員一斉）':'🏁 もう1レース（全員一斉）')+'</button>'+
+   '<button class="mini-btn" id="kart51-back-lob" style="margin-top:6px">🏠 ロビーへもどる</button></div>':
    '<div class="tag" style="margin-top:8px">ホストが次のレースを選ぶのを待っています…</div>')
  );
  if(isHost){
@@ -6488,6 +6486,27 @@ function onlineResultsScreen(res){
  }
 }
 
+// 1人カップ戦のリザルト（画面中央のオーバーレイ）。下部バーを廃止したため、次のコースへはここから進む
+function offlineResultsScreen(info){
+ var rows=info.standings.map(function(st,idx){
+  return '<div class="res-row'+(st.player?' me':'')+'"><span style="width:30px;text-align:center">'+(idx+1)+'位</span>'+
+   '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(st.name)+'</span><b style="color:#fde047">'+st.pts+'点</b></div>';
+ }).join('');
+ var nextLabel=finalOnly?'レインボーロード（ファイナルだけ）':COURSES[COURSE_ORDER[raceCount%5]].label;
+ var nextBtn=info.cupDone?'🏆 新しいカップ戦をはじめる':'🏁 次のコースへ（'+escHtml(nextLabel)+'）';
+ showScreen(
+  '<div class="res-head">'+finishPos+'位でゴール！</div>'+
+  '<div class="tag" style="margin-bottom:6px">'+COURSES[course].label+'　'+CUP_POINTS[finishPos-1]+'点<br>タイム '+fmtTime(raceTime)+(bestLap?'　ベストラップ '+fmtTime(bestLap):'')+'　コイン '+coins+'枚<br>'+escHtml(info.msg)+'</div>'+
+  '<div class="net-box"><div style="font-size:12px;font-weight:800;margin-bottom:4px">🏆 カップ総合（'+(info.cupDone?'最終結果':info.cupRace+'/5レース')+'）</div>'+
+  '<div class="res-stand">'+rows+'</div>'+
+  (info.cupDone?'<div style="margin-top:4px;font-size:14px;font-weight:900;color:#fde047">🎉 総合優勝は'+escHtml(info.standings[0].name)+'！</div>':'')+
+  '</div>'+
+  '<div class="sticky-actions"><button class="menuBtn" id="kart51-next-course" style="background:linear-gradient(90deg,#f43f5e,#f59e0b)">'+nextBtn+'</button>'+
+  '<button class="mini-btn" id="kart51-res-home" style="margin-top:6px">🏠 ホームへもどる</button></div>'
+ );
+ document.getElementById('kart51-next-course').addEventListener('click',function(){hideScreen();onStartClick();});
+ document.getElementById('kart51-res-home').addEventListener('click',function(){mode='ready';homeScreen();});
+}
 function charScreen(){
  var cards=ROSTER.map(function(id){
   var c=CHARS[id];
@@ -6552,9 +6571,8 @@ if(PARTY&&window.FuuParty){
 }else{
  homeScreen();
 }
-window.__FLAT_KART__={NET:NET,getState:function(){return{mode:mode,course:course,ccClass:ccClass,charId:charId,machineId:machineId,playerTotal:playerTotal,playerX:playerX,speed:speed,rivalsCount:rivals.length,onlineEnabled:NET.enabled,role:NET.role};}};
+window.__FLAT_KART__={NET:NET,getState:function(){return{mode:mode,course:course,ccClass:ccClass,charId:charId,machineId:machineId,playerTotal:playerTotal,playerX:playerX,speed:speed,rivalsCount:rivals.length,onlineEnabled:NET.enabled,role:NET.role};},debugFinish:function(){if(mode==='race')finishRace();}};
 
-startBtn.addEventListener('click',function(){startBtn.blur();if(NET.enabled)return;finalOnly=false;onStartClick();});
 var btns=document.querySelectorAll('#kart51 [data-key]');
 for(var i=0;i<btns.length;i++){(function(el){
  var k=el.getAttribute('data-key');
