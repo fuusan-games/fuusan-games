@@ -248,11 +248,17 @@ button:disabled{opacity:.45;cursor:not-allowed}
   color:#fff;white-space:nowrap;
 }
 .item-btn.armed{background:rgba(236,72,153,.28);border-color:#f472b6;box-shadow:0 0 12px rgba(236,72,153,.35)}
-.pos-row{display:flex;align-items:center;gap:8px;min-height:44px}
-.pos-lbl{font-size:11px;font-weight:700;color:var(--mut);white-space:nowrap}
-#posSlider{
-  flex:1;height:36px;accent-color:var(--acc);touch-action:pan-x;cursor:pointer;
+.ctrl-row{display:flex;align-items:center;gap:6px;min-height:44px}
+.pos-lbl{font-size:11px;font-weight:800;color:var(--mut);white-space:nowrap;min-width:46px}
+.spin-lbl{font-size:11px;font-weight:800;color:#fde68a;white-space:nowrap;min-width:46px}
+#posSlider,#spinSlider{
+  flex:1;min-width:0;height:34px;touch-action:pan-x;cursor:pointer;
 }
+#posSlider{accent-color:var(--acc)}
+#spinSlider{accent-color:var(--sky)}
+.ctrl-reset{min-height:44px;min-width:52px;padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0}
+.cutin.strike{border-color:#fde047;background:linear-gradient(145deg,rgba(49,46,129,.95),rgba(120,53,15,.94));box-shadow:0 0 36px rgba(251,191,36,.65)}
+.cutin.strike .cutin-main{color:#fef08a;text-shadow:0 0 18px rgba(251,191,36,.9),0 3px 10px rgba(0,0,0,.8)}
 
 /* Landscape Play Layout (844x390 etc.) */
 @media (orientation:landscape) and (max-height:540px){
@@ -515,10 +521,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <!-- Bottom Controls Dock -->
     <div class="dock">
         <div class="items-row hide" id="itemsRow"></div>
-        <div class="pos-row">
+        <div class="ctrl-row">
           <span class="pos-lbl">立ち位置</span>
           <input type="range" id="posSlider" min="-70" max="70" value="0" step="1" aria-label="立ち位置調整">
-          <button type="button" class="btn-sec" id="btnCenterPos" style="min-height:44px;padding:4px 10px;font-size:12px">中央</button>
+          <button type="button" class="btn-sec ctrl-reset" id="btnCenterPos">中央</button>
+        </div>
+        <div class="ctrl-row">
+          <span class="spin-lbl" id="spinLbl">直球</span>
+          <input type="range" id="spinSlider" min="-100" max="100" value="0" step="2" aria-label="カーブ・スピン調整">
+          <button type="button" class="btn-sec ctrl-reset" id="btnResetSpin">直球</button>
         </div>
     </div>
   </div>
@@ -3196,13 +3207,62 @@ var qrcode = function() {
     return streak;
   }
 
-  /* ===== Deterministic 2D Bowling Physics =====
+  /* ===== Deterministic 2D Bowling Physics (v2: Oil -> Dry 2-Stage Hook) =====
    * Pure function: identical params -> identical frames & knockedIndices.
    */
   var LANE_HALF = 0.86;
   var GUTTER_RAIL = 0.955;
   var R_BALL_BASE = 0.092;
   var R_PIN = 0.048;
+  var OIL_END_Y = 0.50; // ~62.5% of lane length to headpin (0.80): oil zone -> dry break zone
+
+  function hookAccelAt(y, effSpin) {
+    if (effSpin === 0) return 0;
+    if (y < OIL_END_Y) {
+      // Oil zone: gentle skid
+      return effSpin * 0.14;
+    }
+    // Dry backend zone: strong hook grip & sharp break
+    var dryT = clamp((y - OIL_END_Y) / 0.30, 0, 1.25);
+    return effSpin * (2.25 + dryT * 5.4);
+  }
+
+  /* Pure trajectory predictor using the exact same oil->dry physics for aim guide */
+  function predictTrajectory(params) {
+    var x = clamp(Number(params.x0) || 0, -0.74, 0.74);
+    var y = 0.03;
+    var angle = clamp(Number(params.angle) || 0, -0.32, 0.32);
+    var speed = clamp(Number(params.speed) || 0.80, 0.35, 1.0);
+    var spin = clamp(Number(params.spin) || 0, -1.0, 1.0);
+    var isRocket = params.item === 'rocket';
+    var hasBumper = (params.gimmick === 'bumper' || params.item === 'bumper');
+    var wind = (params.gimmick === 'wind') ? clamp(Number(params.wind) || 0, -0.6, 0.6) : 0;
+
+    var effSpeed = isRocket ? 1.38 : (0.58 + speed * 0.56);
+    var effSpin = isRocket ? 0 : spin;
+    var vx = Math.sin(angle) * effSpeed;
+    var vy = Math.cos(angle) * effSpeed;
+    var dt = 1 / 60;
+    var pts = [];
+    for (var i = 0; i < 65; i++) {
+      vx += hookAccelAt(y, effSpin) * dt;
+      if (wind !== 0 && y < 0.88) vx += wind * 0.48 * dt;
+      vy *= (1 - 0.04 * dt);
+      x += vx * dt;
+      y += vy * dt;
+      if (hasBumper) {
+        var lim = LANE_HALF - R_BALL_BASE * 0.35;
+        if (x < -lim) { x = -lim; vx = Math.abs(vx) * 0.82 + 0.06; }
+        else if (x > lim) { x = lim; vx = -Math.abs(vx) * 0.82 - 0.06; }
+      } else if (Math.abs(x) > LANE_HALF) {
+        pts.push({ x: x > 0 ? LANE_HALF : -LANE_HALF, y: y, dry: y >= OIL_END_Y, gutter: true });
+        break;
+      }
+      if (i % 2 === 0) pts.push({ x: x, y: y, dry: y >= OIL_END_Y, gutter: false });
+      if (y >= 0.81) break;
+    }
+    return pts;
+  }
 
   function simulateThrow(params) {
     var x0 = clamp(Number(params.x0) || 0, -0.74, 0.74);
@@ -3223,6 +3283,7 @@ var qrcode = function() {
     var mBall = isBig ? 10.5 : (isRocket ? 9.5 : 6.8);
     var effSpeed = isRocket ? 1.38 : (0.58 + speed * 0.56);
     var effSpin = isRocket ? 0 : spin;
+    var speedKmh = Math.round((isRocket ? 45 : (17 + speed * 19)) * 10) / 10;
 
     var ball = {
       x: x0,
@@ -3231,6 +3292,7 @@ var qrcode = function() {
       vy: Math.cos(angle) * effSpeed,
       r: rBall,
       rot: 0,
+      spinAxis: effSpin,
       inGutter: false
     };
 
@@ -3255,10 +3317,11 @@ var qrcode = function() {
     }
 
     var dt = 1 / 120;
-    var maxSteps = 290;
+    var maxSteps = 300;
     var frames = [];
     var events = [];
     var hitCount = 0;
+    var firstHitFrame = -1;
     var settleSteps = 0;
 
     // Precompute magnet target center (centroid of standing pins)
@@ -3269,11 +3332,9 @@ var qrcode = function() {
     if (magN > 0) magX /= magN;
 
     for (var step = 0; step < maxSteps; step++) {
-      // 1. Ball forces
+      // 1. Ball forces (Oil -> Dry 2-stage hook)
       if (!ball.inGutter) {
-        // Hook/slice curve builds up past oil pattern (y > 0.34)
-        var dryFactor = ball.y > 0.34 ? (0.45 + (ball.y - 0.34) * 1.45) : 0.20;
-        ball.vx += effSpin * 0.58 * dryFactor * dt;
+        ball.vx += hookAccelAt(ball.y, effSpin) * dt;
 
         // Breeze lane
         if (wind !== 0 && ball.y < 0.88) {
@@ -3286,17 +3347,16 @@ var qrcode = function() {
           ball.vx += clamp(dxMag * 2.4, -0.85, 0.85) * dt;
         }
 
-        // Mild lane friction
-        ball.vy *= (1 - 0.04 * dt);
+        // Mild lane friction (slightly more grip in dry zone)
+        ball.vy *= (1 - (ball.y >= OIL_END_Y ? 0.06 : 0.03) * dt);
       } else {
-        // In gutter: slide along gutter rail
         ball.vx *= 0.85;
         ball.vy *= (1 - 0.08 * dt);
       }
 
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
-      ball.rot += Math.hypot(ball.vx, ball.vy) * dt * 16;
+      ball.rot += (Math.hypot(ball.vx, ball.vy) * 16 + Math.abs(effSpin) * 9) * dt;
 
       // 2. Lane edges / Bumper / Gutter
       if (!ball.inGutter && ball.y < 0.99) {
@@ -3321,7 +3381,7 @@ var qrcode = function() {
         }
       }
 
-      // 3. Ball vs Pin collisions
+      // 3. Ball vs Pin collisions (lively 3D-feel loft & scatter)
       var cheerBoost = isCheer ? 1.24 : 1.0;
       var colRadius = ball.r + R_PIN * (isCheer ? 1.16 : 1.0);
       if (!ball.inGutter && ball.y > 0.65 && ball.y < 1.15) {
@@ -3342,60 +3402,66 @@ var qrcode = function() {
             var rvy = ball.vy - pin.vy;
             var vn = rvx * nx + rvy * ny;
             if (vn > 0) {
-              var rest = 0.86;
+              var rest = 0.90;
               var jImp = (1 + rest) * vn / (1 / mBall + 1 / 1.0);
-              var pinPush = (jImp / 1.0) * 1.16 * cheerBoost;
+              var pinPush = (jImp / 1.0) * 1.22 * cheerBoost;
               pin.vx += nx * pinPush;
               pin.vy += ny * pinPush;
-              // Slight angular scatter based on off-center hit
+              // Off-center hit + hook spin adds extra energetic pin whip
               var cross = nx * ball.vy - ny * ball.vx;
-              pin.vx += -ny * cross * 0.22;
-              pin.vy += nx * cross * 0.22;
+              pin.vx += -ny * cross * 0.25 + effSpin * 0.12;
+              pin.vy += nx * cross * 0.25;
 
-              ball.vx -= nx * (jImp / mBall) * 0.62;
-              ball.vy -= ny * (jImp / mBall) * 0.42;
+              ball.vx -= nx * (jImp / mBall) * 0.58;
+              ball.vy -= ny * (jImp / mBall) * 0.38;
 
               if (!pin.knocked) {
                 pin.knocked = true;
                 pin.knockedNow = true;
-                pin.vz = 0.45 + clamp(vn * 0.65, 0, 0.9);
-                pin.vr = (cross >= 0 ? 1 : -1) * (5 + clamp(vn * 6, 0, 10));
+                pin.vz = 0.72 + clamp(vn * 0.85, 0, 1.15);
+                pin.vr = (cross >= 0 ? 1 : -1) * (6.5 + clamp(vn * 7.5, 0, 12));
                 hitCount++;
-                events.push({ f: Math.floor(step / 2), kind: 'pin', intensity: clamp(vn * 0.95, 0.3, 1.0) });
+                if (firstHitFrame < 0) firstHitFrame = Math.floor(step / 2);
+                events.push({ f: Math.floor(step / 2), kind: 'pin', intensity: clamp(vn * 0.98, 0.35, 1.0), x: pin.x, y: pin.y });
               }
             }
           }
         }
       }
 
-      // 4. Pin movement & Pin-Pin chain collisions
-      var pinMoveThreshold = isCheer ? 0.16 : 0.22;
-      var pinColDist = R_PIN * (isCheer ? 2.28 : 2.10);
+      // 4. Pin movement & Pin-Pin chain collisions + kickback/backwall messengers
+      var pinMoveThreshold = isCheer ? 0.15 : 0.21;
+      var pinColDist = R_PIN * (isCheer ? 2.28 : 2.12);
 
       for (var i1 = 0; i1 < 10; i1++) {
         var a = pins[i1];
         if (!a.alive || !a.knocked) continue;
         a.x += a.vx * dt;
         a.y += a.vy * dt;
-        a.vx *= (1 - 1.15 * dt);
-        a.vy *= (1 - 1.15 * dt);
+        a.vx *= (1 - 1.05 * dt);
+        a.vy *= (1 - 1.05 * dt);
 
         a.z += a.vz * dt;
-        a.vz -= 3.2 * dt;
+        a.vz -= 3.6 * dt;
         if (a.z < 0) {
           a.z = 0;
-          a.vz = Math.abs(a.vz) * 0.25;
+          a.vz = Math.abs(a.vz) * 0.32;
         }
-        a.tilt = clamp(a.tilt + (Math.hypot(a.vx, a.vy) * 5.2 + 2.4) * dt, 0, 1.55);
+        a.tilt = clamp(a.tilt + (Math.hypot(a.vx, a.vy) * 5.8 + 2.8) * dt, 0, 1.57);
         a.rot += a.vr * dt;
 
         // Side kickbacks (bounce flying pins back into pin deck)
         if (a.x < -GUTTER_RAIL) {
           a.x = -GUTTER_RAIL;
-          a.vx = Math.abs(a.vx) * 0.62;
+          a.vx = Math.abs(a.vx) * 0.68;
         } else if (a.x > GUTTER_RAIL) {
           a.x = GUTTER_RAIL;
-          a.vx = -Math.abs(a.vx) * 0.62;
+          a.vx = -Math.abs(a.vx) * 0.68;
+        }
+        // Back pit curtain rebound (messenger pin bounce)
+        if (a.y > 1.04) {
+          a.y = 1.04;
+          a.vy = -Math.abs(a.vy) * 0.45;
         }
       }
 
@@ -3423,27 +3489,27 @@ var qrcode = function() {
             var pry = pA.vy - pB.vy;
             var pvn = prx * pnx + pry * pny;
             if (pvn > 0) {
-              var imp = pvn * 0.94 * cheerBoost;
-              pA.vx -= pnx * imp * 0.58;
-              pA.vy -= pny * imp * 0.58;
-              pB.vx += pnx * imp * 0.96;
-              pB.vy += pny * imp * 0.96;
+              var imp = pvn * 0.96 * cheerBoost;
+              pA.vx -= pnx * imp * 0.56;
+              pA.vy -= pny * imp * 0.56;
+              pB.vx += pnx * imp * 0.98;
+              pB.vy += pny * imp * 0.98;
 
               if (!pB.knocked && Math.hypot(pB.vx, pB.vy) > pinMoveThreshold) {
                 pB.knocked = true;
                 pB.knockedNow = true;
-                pB.vz = 0.32 + clamp(pvn * 0.45, 0, 0.7);
-                pB.vr = (pnx >= 0 ? 1 : -1) * (4.5 + clamp(pvn * 5, 0, 8));
+                pB.vz = 0.46 + clamp(pvn * 0.62, 0, 0.92);
+                pB.vr = (pnx >= 0 ? 1 : -1) * (5.2 + clamp(pvn * 6.0, 0, 9.5));
                 hitCount++;
-                events.push({ f: Math.floor(step / 2), kind: 'pin', intensity: clamp(pvn * 0.7, 0.2, 0.85) });
+                events.push({ f: Math.floor(step / 2), kind: 'pin', intensity: clamp(pvn * 0.78, 0.25, 0.9), x: pB.x, y: pB.y });
               }
               if (!pA.knocked && Math.hypot(pA.vx, pA.vy) > pinMoveThreshold) {
                 pA.knocked = true;
                 pA.knockedNow = true;
-                pA.vz = 0.32 + clamp(pvn * 0.45, 0, 0.7);
-                pA.vr = (pnx < 0 ? 1 : -1) * (4.5 + clamp(pvn * 5, 0, 8));
+                pA.vz = 0.46 + clamp(pvn * 0.62, 0, 0.92);
+                pA.vr = (pnx < 0 ? 1 : -1) * (5.2 + clamp(pvn * 6.0, 0, 9.5));
                 hitCount++;
-                events.push({ f: Math.floor(step / 2), kind: 'pin', intensity: clamp(pvn * 0.7, 0.2, 0.85) });
+                events.push({ f: Math.floor(step / 2), kind: 'pin', intensity: clamp(pvn * 0.78, 0.25, 0.9), x: pA.x, y: pA.y });
               }
             }
           }
@@ -3471,6 +3537,7 @@ var qrcode = function() {
             y: Math.round(ball.y * 1000) / 1000,
             r: ball.r,
             rot: Math.round(ball.rot * 100) / 100,
+            spin: effSpin,
             inGutter: ball.inGutter
           },
           pins: pinSnap
@@ -3494,6 +3561,8 @@ var qrcode = function() {
     return {
       frames: frames,
       events: events,
+      firstHitFrame: firstHitFrame,
+      speedKmh: speedKmh,
       knockedIndices: knockedIndices,
       knockedCount: knockedIndices.length,
       newStanding: newStanding,
@@ -3547,53 +3616,53 @@ var qrcode = function() {
     var x0, angle, speed, spin;
     if (fullRack) {
       if (lv === 3) {
-        // アストラウルトラ😎: laser pocket shot + wind compensation
-        x0 = 0.14 + gaussian(rng) * 0.014;
-        angle = -0.055 - wind * 0.14 + gaussian(rng) * 0.008;
-        spin = -0.32 + gaussian(rng) * 0.04;
-        speed = 0.92 + gaussian(rng) * 0.025;
+        // アストラウルトラ😎: laser 2-stage hook pocket shot + wind compensation
+        x0 = 0.34 + gaussian(rng) * 0.022;
+        angle = 0.000 - wind * 0.14 + gaussian(rng) * 0.012;
+        spin = -0.85 + gaussian(rng) * 0.04;
+        speed = 0.92 + gaussian(rng) * 0.022;
       } else if (lv === 2) {
-        // 強い: solid pocket aim with moderate variance
-        x0 = 0.12 + gaussian(rng) * 0.055;
-        angle = -0.048 - wind * 0.10 + gaussian(rng) * 0.028;
-        spin = -0.26 + gaussian(rng) * 0.10;
-        speed = 0.86 + gaussian(rng) * 0.05;
+        // 強い: solid hook pocket aim with moderate variance
+        x0 = 0.28 + gaussian(rng) * 0.068;
+        angle = 0.000 - wind * 0.10 + gaussian(rng) * 0.040;
+        spin = -0.68 + gaussian(rng) * 0.13;
+        speed = 0.85 + gaussian(rng) * 0.06;
       } else if (lv === 1) {
         // 普通: center-ish aim, noticeable spread
-        x0 = gaussian(rng) * 0.14;
-        angle = -x0 * 0.25 - wind * 0.05 + gaussian(rng) * 0.068;
-        spin = gaussian(rng) * 0.24;
-        speed = 0.76 + gaussian(rng) * 0.09;
+        x0 = gaussian(rng) * 0.19;
+        angle = -x0 * 0.22 - wind * 0.05 + gaussian(rng) * 0.095;
+        spin = gaussian(rng) * 0.28;
+        speed = 0.72 + gaussian(rng) * 0.11;
       } else {
         // 弱い: wide spread, occasional gutters
-        x0 = gaussian(rng) * 0.28;
-        angle = -x0 * 0.15 + gaussian(rng) * 0.135;
-        spin = gaussian(rng) * 0.42;
-        speed = 0.62 + gaussian(rng) * 0.14;
+        x0 = gaussian(rng) * 0.32;
+        angle = -x0 * 0.12 + gaussian(rng) * 0.165;
+        spin = gaussian(rng) * 0.45;
+        speed = 0.56 + gaussian(rng) * 0.15;
       }
     } else {
       // Spare attempt: aim at centroid of remaining pins
       var aimX = targetX;
       if (lv === 3) {
-        x0 = clamp(aimX * 0.55 + gaussian(rng) * 0.018, -0.65, 0.65);
-        angle = Math.atan2(aimX - x0, 0.82) - wind * 0.14 + gaussian(rng) * 0.010;
+        x0 = clamp(aimX * 0.55 + gaussian(rng) * 0.016, -0.65, 0.65);
+        angle = Math.atan2(aimX - x0, 0.82) - wind * 0.14 + gaussian(rng) * 0.009;
         spin = gaussian(rng) * 0.03;
-        speed = 0.90 + gaussian(rng) * 0.03;
+        speed = 0.91 + gaussian(rng) * 0.025;
       } else if (lv === 2) {
-        x0 = clamp(aimX * 0.5 + gaussian(rng) * 0.05, -0.65, 0.65);
-        angle = Math.atan2(aimX - x0, 0.82) - wind * 0.09 + gaussian(rng) * 0.035;
-        spin = gaussian(rng) * 0.08;
-        speed = 0.84 + gaussian(rng) * 0.05;
+        x0 = clamp(aimX * 0.5 + gaussian(rng) * 0.055, -0.65, 0.65);
+        angle = Math.atan2(aimX - x0, 0.82) - wind * 0.09 + gaussian(rng) * 0.042;
+        spin = gaussian(rng) * 0.09;
+        speed = 0.82 + gaussian(rng) * 0.06;
       } else if (lv === 1) {
-        x0 = clamp(aimX * 0.4 + gaussian(rng) * 0.12, -0.65, 0.65);
-        angle = Math.atan2(aimX - x0, 0.82) + gaussian(rng) * 0.075;
-        spin = gaussian(rng) * 0.18;
-        speed = 0.75 + gaussian(rng) * 0.09;
+        x0 = clamp(aimX * 0.4 + gaussian(rng) * 0.14, -0.65, 0.65);
+        angle = Math.atan2(aimX - x0, 0.82) + gaussian(rng) * 0.095;
+        spin = gaussian(rng) * 0.22;
+        speed = 0.70 + gaussian(rng) * 0.10;
       } else {
-        x0 = clamp(gaussian(rng) * 0.30, -0.68, 0.68);
-        angle = Math.atan2(aimX - x0, 0.82) * 0.65 + gaussian(rng) * 0.15;
-        spin = gaussian(rng) * 0.38;
-        speed = 0.60 + gaussian(rng) * 0.14;
+        x0 = clamp(gaussian(rng) * 0.32, -0.68, 0.68);
+        angle = Math.atan2(aimX - x0, 0.82) * 0.60 + gaussian(rng) * 0.17;
+        spin = gaussian(rng) * 0.40;
+        speed = 0.56 + gaussian(rng) * 0.15;
       }
     }
 
@@ -3852,6 +3921,8 @@ var qrcode = function() {
     PIN_LAYOUT: PIN_LAYOUT,
     LANE_HALF: LANE_HALF,
     GUTTER_RAIL: GUTTER_RAIL,
+    OIL_END_Y: OIL_END_Y,
+    predictTrajectory: predictTrajectory,
     createRng: createRng,
     isSplit: isSplit,
     computeScorecard: computeScorecard,
@@ -3869,14 +3940,14 @@ var qrcode = function() {
   else root.FBEngine = FBEngine;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>/* ふらっとボウリング - 疑似3D Canvas描画・紙吹雪・WebAudio効果音 */
+<script>/* ふらっとボウリング v2 - ボウリング場空間・2段階カーブガイド・カメラズーム・ピンセッター・実況モニター・多層サウンド＆歓声 */
 (function (root) {
   'use strict';
 
   var Data = root.FBData;
   var E = root.FBEngine;
 
-  /* ===== WebAudio Sound Synthesizer ===== */
+  /* ===== Rich WebAudio Sound Synthesizer (v2) ===== */
   var FBSound = (function () {
     var ctx = null;
     var muted = false;
@@ -3905,15 +3976,15 @@ var qrcode = function() {
       osc.frequency.setValueAtTime(freq, t0);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol || 0.12, t0 + 0.01);
+      g.gain.linearRampToValueAtTime(vol || 0.12, t0 + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(g);
       g.connect(c.destination);
       osc.start(t0);
-      osc.stop(t0 + dur + 0.02);
+      osc.stop(t0 + dur + 0.025);
     }
 
-    function noise(dur, freq, q, vol, delay) {
+    function noise(dur, freq, q, vol, delay, filterType) {
       var c = ensure();
       if (!c) return;
       var t0 = c.currentTime + (delay || 0);
@@ -3924,21 +3995,22 @@ var qrcode = function() {
       var src = c.createBufferSource();
       src.buffer = buf;
       var flt = c.createBiquadFilter();
-      flt.type = 'bandpass';
+      flt.type = filterType || 'bandpass';
       flt.frequency.setValueAtTime(freq || 1200, t0);
       flt.Q.setValueAtTime(q || 1.2, t0);
       var g = c.createGain();
-      g.gain.setValueAtTime(vol || 0.12, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol || 0.12, t0 + Math.min(0.02, dur * 0.2));
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       src.connect(flt);
       flt.connect(g);
       g.connect(c.destination);
       src.start(t0);
-      src.stop(t0 + dur + 0.02);
+      src.stop(t0 + dur + 0.025);
     }
 
     var rollNode = null;
-    function startRoll() {
+    function startRoll(speedNorm) {
       stopRoll();
       var c = ensure();
       if (!c) return;
@@ -3949,17 +4021,39 @@ var qrcode = function() {
       var src = c.createBufferSource();
       src.buffer = buf;
       src.loop = true;
+
       var flt = c.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.value = 180;
+      flt.frequency.value = 140 + (speedNorm || 0.7) * 140;
+
+      // Subtle wood-plank rumble oscillator
+      var sub = c.createOscillator();
+      sub.type = 'triangle';
+      sub.frequency.value = 48 + (speedNorm || 0.7) * 24;
+      var subG = c.createGain();
+      subG.gain.value = 0.04;
+
       var g = c.createGain();
       g.gain.setValueAtTime(0.001, c.currentTime);
-      g.gain.linearRampToValueAtTime(0.09, c.currentTime + 0.12);
+      g.gain.linearRampToValueAtTime(0.11, c.currentTime + 0.12);
+
       src.connect(flt);
       flt.connect(g);
+      sub.connect(subG);
+      subG.connect(g);
       g.connect(c.destination);
       src.start();
-      rollNode = { src: src, gain: g, ctx: c };
+      sub.start();
+      rollNode = { src: src, sub: sub, flt: flt, gain: g, ctx: c };
+    }
+
+    function updateRoll(speedNorm, inDry) {
+      if (!rollNode) return;
+      try {
+        var now = rollNode.ctx.currentTime;
+        var baseF = 130 + (speedNorm || 0.7) * 140 + (inDry ? 65 : 0);
+        rollNode.flt.frequency.setTargetAtTime(baseF, now, 0.05);
+      } catch (e) {}
     }
 
     function stopRoll() {
@@ -3969,8 +4063,20 @@ var qrcode = function() {
         rollNode.gain.gain.cancelScheduledValues(now);
         rollNode.gain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
         rollNode.src.stop(now + 0.1);
+        rollNode.sub.stop(now + 0.1);
       } catch (e) {}
       rollNode = null;
+    }
+
+    function crowdCheer(big) {
+      // Layered applause claps + warm stadium cheer swell
+      var clapCount = big ? 14 : 7;
+      for (var i = 0; i < clapCount; i++) {
+        var dt = 0.06 + i * (big ? 0.065 : 0.085) + Math.random() * 0.03;
+        noise(0.065, 1100 + Math.random() * 900, 1.8, (big ? 0.075 : 0.05), dt, 'bandpass');
+      }
+      // Warm crowd swell
+      noise(big ? 1.15 : 0.65, big ? 760 : 640, 0.85, big ? 0.095 : 0.055, 0.04, 'bandpass');
     }
 
     return {
@@ -3982,30 +4088,49 @@ var qrcode = function() {
       },
       unlock: function () { ensure(); },
       startRoll: startRoll,
+      updateRoll: updateRoll,
       stopRoll: stopRoll,
-      pinHit: function (intensity) {
-        var v = Math.min(1, Math.max(0.25, intensity || 0.6));
-        noise(0.11, 1650 + Math.random() * 500, 1.4, 0.18 * v, 0);
-        tone(680 + Math.random() * 260, 0.08, 'triangle', 0.11 * v, 0, 260);
+      pinHit: function (intensity, chainIdx) {
+        var v = Math.min(1, Math.max(0.28, intensity || 0.65));
+        var thickness = Math.min(1.4, 1 + (chainIdx || 0) * 0.06);
+        // Layer 1: crisp maple knock
+        tone(720 + Math.random() * 280, 0.075, 'triangle', 0.12 * v, 0, 240);
+        // Layer 2: mid-high crash "カシャーン！"
+        noise(0.14 * thickness, 2100 + Math.random() * 700, 1.2, 0.19 * v, 0, 'bandpass');
+        // Layer 3: secondary scatter clack
+        if (v > 0.5) {
+          noise(0.09, 3200 + Math.random() * 600, 1.6, 0.09 * v, 0.035, 'highpass');
+        }
       },
       bumper: function () {
-        tone(280, 0.14, 'sine', 0.16, 0, 520);
+        tone(260, 0.14, 'sine', 0.16, 0, 560);
       },
       gutter: function () {
         stopRoll();
-        tone(120, 0.24, 'triangle', 0.18, 0, 62);
-        noise(0.16, 260, 1.0, 0.12, 0);
+        tone(115, 0.28, 'triangle', 0.20, 0, 54);
+        noise(0.20, 240, 0.9, 0.14, 0, 'lowpass');
+      },
+      pinsetter: function () {
+        // Subtle mechanical sweep whir
+        tone(185, 0.26, 'sine', 0.032, 0, 145);
+        noise(0.22, 420, 2.0, 0.025, 0, 'bandpass');
       },
       strike: function (streak) {
-        var notes = streak >= 3 ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99, 1046.5];
+        crowdCheer(true);
+        var notes = streak >= 3
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98]
+          : [523.25, 659.25, 783.99, 1046.5, 1318.5];
         for (var i = 0; i < notes.length; i++) {
-          tone(notes[i], 0.26, 'triangle', 0.14, i * 0.075);
+          tone(notes[i], 0.30, 'triangle', 0.14, i * 0.068);
+          tone(notes[i] * 0.5, 0.28, 'sine', 0.07, i * 0.068);
         }
       },
       spare: function () {
-        tone(440, 0.16, 'triangle', 0.12, 0);
-        tone(554.37, 0.16, 'triangle', 0.12, 0.08);
-        tone(659.25, 0.28, 'triangle', 0.14, 0.16);
+        crowdCheer(false);
+        tone(440, 0.17, 'triangle', 0.12, 0);
+        tone(554.37, 0.17, 'triangle', 0.12, 0.08);
+        tone(659.25, 0.30, 'triangle', 0.14, 0.16);
+        tone(880, 0.34, 'sine', 0.10, 0.24);
       },
       item: function () {
         tone(587.33, 0.10, 'sine', 0.11, 0, 880);
@@ -4021,10 +4146,13 @@ var qrcode = function() {
     };
   })();
 
-  /* ===== Perspective Projection & Lane Renderer ===== */
+  /* ===== Perspective Projection & v2 Bowling Alley Renderer ===== */
   function createRenderer(canvas) {
     var ctx = canvas.getContext('2d');
     var W = 360, H = 480, dpr = 1;
+    var sparks = [];
+    var trail = [];
+    var shockwaves = [];
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
@@ -4038,16 +4166,42 @@ var qrcode = function() {
       }
     }
 
-    // Perspective mapping from lane coords (x in [-1, 1], y in [0, 1]) to screen (sx, sy, scale)
+    function clearFx() {
+      sparks = [];
+      trail = [];
+      shockwaves = [];
+    }
+
+    function emitSpark(lx, ly, color, count) {
+      for (var i = 0; i < (count || 3); i++) {
+        sparks.push({
+          x: lx + (Math.random() - 0.5) * 0.08,
+          y: ly + (Math.random() - 0.5) * 0.03,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.18,
+          life: 1.0,
+          col: color || '#fde68a',
+          sz: 2 + Math.random() * 2.5
+        });
+      }
+      if (sparks.length > 60) sparks.splice(0, sparks.length - 60);
+    }
+
+    function addShockwave(lx, ly, color, big) {
+      shockwaves.push({
+        x: lx, y: ly, r: 0.04, maxR: big ? 0.95 : 0.52,
+        life: 1.0, col: color || '#fbbf24', big: !!big
+      });
+    }
+
     function project(lx, ly) {
-      var k = 1.38; // perspective depth strength
+      var k = 1.42;
       var yClamped = Math.max(-0.18, Math.min(1.22, ly));
       var depth = yClamped / (1 + k * (1 - Math.min(1.0, Math.max(0, yClamped))));
-      var yTop = H * 0.215;
-      var yBot = H * 0.875;
+      var yTop = H * 0.235;
+      var yBot = H * 0.885;
       var sy = yBot - depth * (yBot - yTop);
-      // Width tapers from bottom half-width to top half-width
-      var halfBot = Math.min(W * 0.45, H * 0.36);
+      var halfBot = Math.min(W * 0.44, H * 0.36);
       var halfTop = halfBot * 0.37;
       var halfW = halfBot + (halfTop - halfBot) * depth;
       var sx = W * 0.5 + lx * halfW;
@@ -4059,64 +4213,117 @@ var qrcode = function() {
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // 1. Alley background (deep warm indigo-slate)
+      // Camera zoom & impact shake transform (disabled in reducedMotion)
+      var camZoom = (!state.reducedMotion && state.camZoom) ? state.camZoom : 1.0;
+      var shakeX = (!state.reducedMotion && state.shakeX) ? state.shakeX : 0;
+      var shakeY = (!state.reducedMotion && state.shakeY) ? state.shakeY : 0;
+
+      if (camZoom !== 1.0 || shakeX || shakeY) {
+        var pivotX = W * 0.5;
+        var pivotY = H * 0.27; // focus smoothly onto the pin deck
+        ctx.translate(pivotX + shakeX, pivotY + shakeY);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-pivotX, -pivotY);
+      }
+
+      // 1. Alley arena background + neon ceiling lights
       var bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, '#131936');
-      bg.addColorStop(0.28, '#1e274f');
-      bg.addColorStop(1, '#0f172a');
+      bg.addColorStop(0, '#0b1026');
+      bg.addColorStop(0.24, '#1a214a');
+      bg.addColorStop(0.65, '#111834');
+      bg.addColorStop(1, '#0a1020');
       ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-40, -40, W + 80, H + 80);
 
-      // Subtle overhead alley glow
-      var glow = ctx.createRadialGradient(W * 0.5, H * 0.16, 10, W * 0.5, H * 0.22, W * 0.65);
-      glow.addColorStop(0, 'rgba(251, 191, 36, 0.20)');
-      glow.addColorStop(0.6, 'rgba(56, 189, 248, 0.08)');
-      glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H * 0.5);
+      // Neon wall horizon glow
+      var neonGlow = ctx.createRadialGradient(W * 0.5, H * 0.16, 12, W * 0.5, H * 0.22, W * 0.72);
+      neonGlow.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
+      neonGlow.addColorStop(0.45, 'rgba(236, 72, 153, 0.11)');
+      neonGlow.addColorStop(0.8, 'rgba(56, 189, 248, 0.06)');
+      neonGlow.addColorStop(1, 'rgba(11, 16, 38, 0)');
+      ctx.fillStyle = neonGlow;
+      ctx.fillRect(-40, -40, W + 80, H * 0.65);
 
-      var pBL = project(-1.04, -0.06);
-      var pBR = project(1.04, -0.06);
-      var pTL = project(-1.04, 1.0);
-      var pTR = project(1.04, 1.0);
+      // Subtle adjacent neighboring lanes (left & right) for authentic bowling alley depth
+      drawNeighborLane(-1);
+      drawNeighborLane(1);
 
-      // 2. Pinsetter back hood
-      var hoodTop = Math.max(8, pTL.y - H * 0.155);
-      var hoodL = pTL.x - 10;
-      var hoodR = pTR.x + 10;
+      var pBL = project(-1.05, -0.06);
+      var pBR = project(1.05, -0.06);
+      var pTL = project(-1.05, 1.0);
+      var pTR = project(1.05, 1.0);
+
+      // Neon accent rails on back wall
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, pTL.y - 6);
+      ctx.lineTo(W, pTL.y - 6);
+      ctx.stroke();
+
+      // 2. Overhead Live Commentary Monitor & Pinsetter Hood
+      var hoodW = Math.max(Math.min(W * 0.86, 310), (pTR.x - pTL.x) + 34);
+      var hoodL = W * 0.5 - hoodW * 0.5;
+      var hoodTop = Math.max(6, pTL.y - Math.max(66, H * 0.175));
+      var hoodH = (pTL.y - hoodTop) + 4;
+
       var hoodGrad = ctx.createLinearGradient(0, hoodTop, 0, pTL.y);
-      hoodGrad.addColorStop(0, '#312e81');
-      hoodGrad.addColorStop(1, '#1e1b4b');
+      hoodGrad.addColorStop(0, '#1e1b4b');
+      hoodGrad.addColorStop(0.6, '#17153b');
+      hoodGrad.addColorStop(1, '#0f172a');
       ctx.fillStyle = hoodGrad;
-      roundRect(ctx, hoodL, hoodTop, hoodR - hoodL, pTL.y - hoodTop + 6, 10);
+      roundRect(ctx, hoodL, hoodTop, hoodW, hoodH, 10);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.62)';
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Dark pin pit opening
-      ctx.fillStyle = '#090d1f';
-      ctx.fillRect(pTL.x + 4, pTL.y - H * 0.055, pTR.x - pTL.x - 8, H * 0.065);
+      // Pin pit opening at base of hood
+      ctx.fillStyle = '#050814';
+      ctx.fillRect(pTL.x + 3, pTL.y - Math.max(14, H * 0.042), pTR.x - pTL.x - 6, Math.max(16, H * 0.048));
 
-      // Pinsetter neon label & 10-pin LED indicator
-      var hoodW = hoodR - hoodL;
+      // Monitor screen inner bezel
+      var monPad = 6;
+      var monH = Math.max(36, hoodH - Math.max(20, H * 0.055));
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      roundRect(ctx, hoodL + monPad, hoodTop + 5, hoodW - monPad * 2, monH, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Left of monitor: Character emoji + Live Commentary text
+      var mon = state.monitor || {};
+      var monX = hoodL + monPad + 8;
+      var monY = hoodTop + 5 + monH * 0.5;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = Math.max(16, Math.min(22, monH * 0.52)) + 'px system-ui, sans-serif';
+      ctx.fillText(mon.emoji || '🐻', monX, monY);
+
+      var txtX = monX + Math.max(24, monH * 0.62);
+      var msgMaxW = hoodW - 118;
       ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold ' + Math.max(10, Math.min(13, hoodW * 0.065)) + 'px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('ふらっとボウリング', W * 0.5, hoodTop + Math.max(14, (pTL.y - hoodTop) * 0.28));
+      ctx.font = 'bold ' + Math.max(10, Math.min(12.5, hoodW * 0.044)) + 'px system-ui, sans-serif';
+      ctx.fillText(mon.headline || 'ふらっとボウリング', txtX, monY - 7, msgMaxW);
 
-      // 10 mini pin LEDs on hood
-      var ledBaseY = hoodTop + Math.max(24, (pTL.y - hoodTop) * 0.48);
-      var ledStep = Math.min(11, hoodW * 0.048);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '700 ' + Math.max(9.5, Math.min(11, hoodW * 0.038)) + 'px system-ui, sans-serif';
+      ctx.fillText(mon.subline || '狙いを定めてスワイプ！', txtX, monY + 8, msgMaxW);
+
+      // Right of monitor: 10-pin status LED triangle
+      var ledCx = hoodL + hoodW - 34;
+      var ledTopY = hoodTop + 12;
+      var ledStep = Math.min(7.5, monH * 0.17);
       var pinStand = state.standing || [];
       for (var li = 0; li < 10; li++) {
         var row = li === 0 ? 3 : li < 3 ? 2 : li < 6 ? 1 : 0;
         var col = li === 0 ? 0 : li < 3 ? (li - 1.5) : li < 6 ? (li - 4) : (li - 7.5);
-        var lxLed = W * 0.5 + col * ledStep * 1.45;
-        var lyLed = ledBaseY + row * (ledStep * 0.62);
+        var lxLed = ledCx + col * ledStep * 1.45;
+        var lyLed = ledTopY + row * (ledStep * 0.85);
         var isUp = pinStand[li];
         ctx.beginPath();
-        ctx.arc(lxLed, lyLed, Math.max(2, ledStep * 0.26), 0, Math.PI * 2);
+        ctx.arc(lxLed, lyLed, Math.max(1.8, ledStep * 0.30), 0, Math.PI * 2);
         if (state.gimmick && state.gimmick.specialPin === li && isUp) {
           ctx.fillStyle = state.gimmick.type === 'golden' ? '#fbbf24' : '#f472b6';
         } else {
@@ -4127,18 +4334,14 @@ var qrcode = function() {
 
       // 3. Outer lane frame & recessed gutters
       ctx.beginPath();
-      ctx.moveTo(pBL.x, pBL.y);
-      ctx.lineTo(pTL.x, pTL.y);
-      ctx.lineTo(pTR.x, pTR.y);
-      ctx.lineTo(pBR.x, pBR.y);
+      ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
       ctx.closePath();
       ctx.fillStyle = '#1e293b';
       ctx.fill();
 
-      // Left & right gutter troughs
       var gInL_B = project(-E.LANE_HALF, -0.06), gInL_T = project(-E.LANE_HALF, 1.0);
       var gInR_B = project(E.LANE_HALF, -0.06),  gInR_T = project(E.LANE_HALF, 1.0);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#090e1c';
       ctx.beginPath();
       ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(gInL_T.x, gInL_T.y); ctx.lineTo(gInL_B.x, gInL_B.y);
       ctx.closePath(); ctx.fill();
@@ -4146,23 +4349,24 @@ var qrcode = function() {
       ctx.moveTo(gInR_B.x, gInR_B.y); ctx.lineTo(gInR_T.x, gInR_T.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
       ctx.closePath(); ctx.fill();
 
-      // 4. Maple wood lane surface
+      // 4. Maple wood lane surface with Oil Zone vs Dry Zone visual distinction
+      var oilLineL = project(-E.LANE_HALF, E.OIL_END_Y);
+      var oilLineR = project(E.LANE_HALF, E.OIL_END_Y);
+
       var wood = ctx.createLinearGradient(0, gInL_T.y, 0, gInL_B.y);
-      wood.addColorStop(0, '#c88a4b');
-      wood.addColorStop(0.35, '#e2a866');
-      wood.addColorStop(0.75, '#ecc082');
-      wood.addColorStop(1, '#d89b58');
+      wood.addColorStop(0, '#b87638');   // warm dry backend maple
+      wood.addColorStop(0.28, '#cf8e4c');
+      wood.addColorStop(0.36, '#e5b06e'); // oil zone transition
+      wood.addColorStop(0.75, '#f0c78b');
+      wood.addColorStop(1, '#d99e5b');
       ctx.beginPath();
-      ctx.moveTo(gInL_B.x, gInL_B.y);
-      ctx.lineTo(gInL_T.x, gInL_T.y);
-      ctx.lineTo(gInR_T.x, gInR_T.y);
-      ctx.lineTo(gInR_B.x, gInR_B.y);
+      ctx.moveTo(gInL_B.x, gInL_B.y); ctx.lineTo(gInL_T.x, gInL_T.y); ctx.lineTo(gInR_T.x, gInR_T.y); ctx.lineTo(gInR_B.x, gInR_B.y);
       ctx.closePath();
       ctx.fillStyle = wood;
       ctx.fill();
 
-      // Wood plank lines
-      ctx.strokeStyle = 'rgba(120, 66, 18, 0.16)';
+      // Wood plank seams
+      ctx.strokeStyle = 'rgba(120, 66, 18, 0.17)';
       ctx.lineWidth = 1;
       for (var pl = -7; pl <= 7; pl++) {
         var px = (pl / 8) * E.LANE_HALF;
@@ -4174,52 +4378,60 @@ var qrcode = function() {
         ctx.stroke();
       }
 
-      // Oil sheen highlight down center
-      var sheen = ctx.createLinearGradient(W * 0.35, 0, W * 0.65, 0);
-      sheen.addColorStop(0, 'rgba(255,255,255,0)');
-      sheen.addColorStop(0.5, 'rgba(255,255,255,0.16)');
-      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      // Glossy Oil Zone ceiling light reflection (y < OIL_END_Y)
+      var oilGrad = ctx.createLinearGradient(0, oilLineL.y, 0, gInL_B.y);
+      oilGrad.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+      oilGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
+      oilGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
       ctx.beginPath();
       ctx.moveTo(gInL_B.x, gInL_B.y);
-      ctx.lineTo(gInL_T.x, gInL_T.y);
-      ctx.lineTo(gInR_T.x, gInR_T.y);
+      ctx.lineTo(oilLineL.x, oilLineL.y);
+      ctx.lineTo(oilLineR.x, oilLineR.y);
       ctx.lineTo(gInR_B.x, gInR_B.y);
       ctx.closePath();
-      ctx.fillStyle = sheen;
+      ctx.fillStyle = oilGrad;
       ctx.fill();
+
+      // Subtle oil-to-dry break marker line
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(oilLineL.x, oilLineL.y);
+      ctx.lineTo(oilLineR.x, oilLineR.y);
+      ctx.stroke();
+      ctx.restore();
 
       // Foul line
       var flL = project(-E.LANE_HALF, 0.045);
       var flR = project(E.LANE_HALF, 0.045);
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(flL.x, flL.y);
-      ctx.lineTo(flR.x, flR.y);
+      ctx.moveTo(flL.x, flL.y); ctx.lineTo(flR.x, flR.y);
       ctx.stroke();
 
       // Approach dots
-      ctx.fillStyle = 'rgba(120, 53, 15, 0.55)';
+      ctx.fillStyle = 'rgba(92, 42, 12, 0.62)';
       for (var di = -3; di <= 3; di++) {
         var dp = project(di * 0.22, 0.015);
         ctx.beginPath();
-        ctx.arc(dp.x, dp.y, 2.5 * dp.s, 0, Math.PI * 2);
+        ctx.arc(dp.x, dp.y, 2.7 * dp.s, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 7 Lane arrows (spats)
-      ctx.fillStyle = 'rgba(120, 53, 15, 0.52)';
+      // 7 Lane arrows (spats) with crisp golden inlay
       for (var ai = -3; ai <= 3; ai++) {
         var ay = 0.26 - Math.abs(ai) * 0.016;
         var ax = ai * 0.20;
-        var tip = project(ax, ay + 0.042);
-        var bL = project(ax - 0.032, ay);
-        var bR = project(ax + 0.032, ay);
+        var tip = project(ax, ay + 0.044);
+        var bL = project(ax - 0.033, ay);
+        var bR = project(ax + 0.033, ay);
         ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
-        ctx.lineTo(bL.x, bL.y);
-        ctx.lineTo(bR.x, bR.y);
+        ctx.moveTo(tip.x, tip.y); ctx.lineTo(bL.x, bL.y); ctx.lineTo(bR.x, bR.y);
         ctx.closePath();
+        ctx.fillStyle = ai === 0 ? 'rgba(180, 83, 9, 0.78)' : 'rgba(120, 53, 15, 0.56)';
         ctx.fill();
       }
 
@@ -4243,7 +4455,7 @@ var qrcode = function() {
       if (state.gimmick && state.gimmick.type === 'wind' && state.gimmick.wind) {
         var dir = state.gimmick.wind > 0 ? 1 : -1;
         var tWind = ((now || 0) * 0.0014) % 1;
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.58)';
         ctx.lineWidth = 2;
         for (var wi = 0; wi < 5; wi++) {
           var wy = 0.18 + wi * 0.13;
@@ -4253,41 +4465,95 @@ var qrcode = function() {
           var wp1 = project(wx1, wy);
           var wp2 = project(wx2, wy);
           ctx.beginPath();
-          ctx.moveTo(wp1.x, wp1.y);
-          ctx.lineTo(wp2.x, wp2.y);
+          ctx.moveTo(wp1.x, wp1.y); ctx.lineTo(wp2.x, wp2.y);
           ctx.stroke();
         }
       }
 
-      // 7. Aiming guide (faint dotted curve while aiming or swiping)
-      if (state.phase === 'aim' && state.canThrow) {
+      // 7. Curved 2-Stage Trajectory Prediction Guide (while aiming or swiping)
+      if (state.phase === 'aim' && state.canThrow && !state.pinsetter) {
         var aim = state.aimPreview;
-        var x0 = state.ballX0 || 0;
-        var ang = aim ? aim.angle : 0;
-        var spd = aim ? aim.speed : 0.78;
-        var spn = aim ? aim.spin : 0;
-        var steps = aim ? 16 : 9;
-        var gx = x0, gy = 0.05;
-        var gvx = Math.sin(ang) * (0.58 + spd * 0.56);
-        var gvy = Math.cos(ang) * (0.58 + spd * 0.56);
-        for (var gi = 0; gi < steps; gi++) {
-          var dry = gy > 0.34 ? (0.45 + (gy - 0.34) * 1.45) : 0.20;
-          gvx += spn * 0.58 * dry * 0.05;
-          gx += gvx * 0.05;
-          gy += gvy * 0.05;
-          if (gy > 0.85) break;
-          var gp = project(gx, gy);
+        var predParams = {
+          x0: state.ballX0 || 0,
+          angle: aim ? aim.angle : 0,
+          speed: aim ? aim.speed : 0.84,
+          spin: aim ? aim.spin : (state.spinSetting || 0),
+          item: state.activeItem,
+          gimmick: state.gimmick ? state.gimmick.type : null,
+          wind: state.gimmick ? state.gimmick.wind : 0
+        };
+        var pts = E.predictTrajectory(predParams);
+        if (pts.length > 1) {
+          // Smooth translucent curve ribbon
+          ctx.save();
           ctx.beginPath();
-          ctx.arc(gp.x, gp.y, Math.max(2, (aim ? 4.2 : 3.2) * gp.s), 0, Math.PI * 2);
-          ctx.fillStyle = aim
-            ? 'rgba(254, 240, 138, ' + (0.78 - gi * 0.038) + ')'
-            : 'rgba(255, 255, 255, ' + (0.38 - gi * 0.03) + ')';
-          ctx.fill();
+          var pStart = project(predParams.x0, 0.04);
+          ctx.moveTo(pStart.x, pStart.y);
+          for (var pi = 0; pi < pts.length; pi++) {
+            var sp = project(pts[pi].x, pts[pi].y);
+            ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.strokeStyle = aim ? 'rgba(254, 240, 138, 0.45)' : 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = aim ? 3 : 2;
+          ctx.stroke();
+
+          // Dots colored by Oil (cyan/white) vs Dry Break (gold/amber)
+          for (var pj = 0; pj < pts.length; pj++) {
+            var ptP = pts[pj];
+            var dp2 = project(ptP.x, ptP.y);
+            var alpha = Math.max(0.18, (aim ? 0.90 : 0.56) - pj * 0.022);
+            ctx.beginPath();
+            ctx.arc(dp2.x, dp2.y, Math.max(2.1, (aim ? 4.3 : 3.4) * dp2.s), 0, Math.PI * 2);
+            if (ptP.gutter) ctx.fillStyle = 'rgba(248, 113, 113, ' + alpha + ')';
+            else if (ptP.dry) ctx.fillStyle = 'rgba(251, 191, 36, ' + alpha + ')';
+            else ctx.fillStyle = 'rgba(224, 242, 254, ' + alpha + ')';
+            ctx.fill();
+          }
+          ctx.restore();
         }
       }
 
-      // 8. Draw Pins (back to front by y)
+      // 8. Glowing ball trail (strong curve or high speed)
+      if (state.phase === 'rolling' && state.ball && !state.ball.inGutter && state.ball.y < 1.05) {
+        var bNow = state.ball;
+        var strongFx = Math.abs(bNow.spin || 0) >= 0.30 || state.activeItem === 'rocket' || state.activeItem === 'big';
+        if (strongFx && !state.reducedMotion) {
+          trail.push({ x: bNow.x, y: bNow.y, spin: bNow.spin || 0, life: 1.0 });
+          if (trail.length > 20) trail.shift();
+          if (bNow.y >= E.OIL_END_Y && Math.random() < 0.55) {
+            emitSpark(bNow.x, bNow.y, state.activeItem === 'rocket' ? '#38bdf8' : '#fde68a', 2);
+          }
+        }
+      } else if (state.phase !== 'rolling' && trail.length) {
+        trail = [];
+      }
+
+      if (trail.length > 1) {
+        for (var ti = 1; ti < trail.length; ti++) {
+          var tA = project(trail[ti - 1].x, trail[ti - 1].y);
+          var tB = project(trail[ti].x, trail[ti].y);
+          var frac = ti / trail.length;
+          ctx.strokeStyle = state.activeItem === 'rocket'
+            ? ('rgba(56, 189, 248, ' + (frac * 0.65) + ')')
+            : ('rgba(251, 191, 36, ' + (frac * 0.55) + ')');
+          ctx.lineWidth = Math.max(2, frac * 14 * tB.s);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tA.x, tA.y - 4 * tA.s);
+          ctx.lineTo(tB.x, tB.y - 4 * tB.s);
+          ctx.stroke();
+        }
+      }
+
+      // 9. Draw Pins (back to front by y, with optional pinsetter drop offset)
       var pins = state.pins || [];
+      var pinDropY = (state.pinsetter && state.pinsetter.mode === 'drop')
+        ? (1 - state.pinsetter.progress) * 48
+        : 0;
+      var sweepY = (state.pinsetter && state.pinsetter.mode === 'sweep')
+        ? (0.72 + state.pinsetter.progress * 0.32)
+        : -1;
+
       var order = [0,1,2,3,4,5,6,7,8,9].sort(function (a, b) {
         return (pins[b] ? pins[b].y : 0) - (pins[a] ? pins[a].y : 0);
       });
@@ -4299,21 +4565,40 @@ var qrcode = function() {
         var pin = pins[idx];
         if (!pin || !pin.alive) continue;
         if (pin.y > 1.18) continue;
+        // During sweep bar pass, swept fallen pins disappear behind bar
+        if (sweepY > 0 && pin.knocked && pin.y < sweepY) continue;
         var pp = project(pin.x, pin.y);
         var special = (idx === specialPin && (specialType === 'golden' || specialType === 'rainbow')) ? specialType : null;
-        drawPin(ctx, pp.x, pp.y, pp.s, pin, special, now);
+        drawPin(ctx, pp.x, pp.y - pinDropY * pp.s, pp.s, pin, special, now);
       }
 
-      // 9. Draw Bowling Ball
+      // 10. Pinsetter Sweep Bar Animation
+      if (state.pinsetter && state.pinsetter.mode === 'sweep') {
+        var barY = Math.min(0.99, sweepY);
+        var bL2 = project(-E.LANE_HALF - 0.06, barY);
+        var bR2 = project(E.LANE_HALF + 0.06, barY);
+        var barH = Math.max(12, 22 * bL2.s);
+        var barGrad = ctx.createLinearGradient(0, bL2.y - barH, 0, bL2.y);
+        barGrad.addColorStop(0, '#64748b');
+        barGrad.addColorStop(0.4, '#e2e8f0');
+        barGrad.addColorStop(1, '#334155');
+        ctx.fillStyle = barGrad;
+        roundRect(ctx, bL2.x, bL2.y - barH, bR2.x - bL2.x, barH, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // 11. Draw Bowling Ball
       var b = state.ball;
-      if (b && b.y < 1.14) {
+      if (b && b.y < 1.14 && !state.pinsetter) {
         var bp = project(b.x, b.y);
         var radPx = b.r * bp.halfW;
-        drawBall(ctx, bp.x, bp.y, radPx, b.rot || 0, state.paletteIdx || 0, state.activeItem, now);
+        drawBall(ctx, bp.x, bp.y, radPx, b.rot || 0, b.spin || state.spinSetting || 0, state.paletteIdx || 0, state.activeItem, now);
 
-        // Swipe prompt ring when ready to throw and not yet dragging
         if (state.phase === 'aim' && state.canThrow && !state.aimPreview) {
-          var ringPulse = 1 + 0.14 * Math.sin((now || 0) * 0.006);
+          var ringPulse = 1 + 0.13 * Math.sin((now || 0) * 0.006);
           ctx.save();
           ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
           ctx.lineWidth = 2.5;
@@ -4325,19 +4610,89 @@ var qrcode = function() {
         }
       }
 
+      // 12. Sparks & Shockwave Rings (Strike / Pin impact FX)
+      if (!state.reducedMotion) {
+        for (var si = sparks.length - 1; si >= 0; si--) {
+          var sk = sparks[si];
+          sk.x += sk.vx * 0.016;
+          sk.y += sk.vy * 0.016;
+          sk.life -= 0.045;
+          if (sk.life <= 0) { sparks.splice(si, 1); continue; }
+          var spP = project(sk.x, sk.y);
+          ctx.globalAlpha = sk.life;
+          ctx.fillStyle = sk.col;
+          ctx.beginPath();
+          ctx.arc(spP.x, spP.y - 4, sk.sz * spP.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (var wi2 = shockwaves.length - 1; wi2 >= 0; wi2--) {
+          var sw = shockwaves[wi2];
+          sw.r += (sw.maxR - sw.r) * 0.16;
+          sw.life -= 0.042;
+          if (sw.life <= 0) { shockwaves.splice(wi2, 1); continue; }
+          var swP = project(sw.x, sw.y);
+          var rad = sw.r * swP.halfW;
+          ctx.save();
+          ctx.globalAlpha = sw.life * 0.85;
+          ctx.strokeStyle = sw.col;
+          ctx.lineWidth = sw.big ? 5 : 3;
+          ctx.beginPath();
+          ctx.ellipse(swP.x, swP.y - 10, rad, rad * 0.55, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          // Radial light rays on big strike shockwave
+          if (sw.big) {
+            ctx.strokeStyle = 'rgba(254, 240, 138, ' + (sw.life * 0.65) + ')';
+            ctx.lineWidth = 2.5;
+            for (var ri = 0; ri < 10; ri++) {
+              var aRay = (ri / 10) * Math.PI * 2 + (1 - sw.life) * 0.6;
+              ctx.beginPath();
+              ctx.moveTo(swP.x + Math.cos(aRay) * rad * 0.45, swP.y - 10 + Math.sin(aRay) * rad * 0.28);
+              ctx.lineTo(swP.x + Math.cos(aRay) * rad * 1.25, swP.y - 10 + Math.sin(aRay) * rad * 0.72);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // Golden impact flash overlay (subtle, disabled in reducedMotion)
+      if (!state.reducedMotion && state.flashAlpha && state.flashAlpha > 0.01) {
+        ctx.fillStyle = 'rgba(254, 240, 138, ' + (state.flashAlpha * 0.34) + ')';
+        ctx.fillRect(-40, -40, W + 80, H + 80);
+      }
+
+      ctx.restore();
+    }
+
+    function drawNeighborLane(side) {
+      var off = side * 2.25;
+      var nBL = project(off - E.LANE_HALF, -0.06);
+      var nBR = project(off + E.LANE_HALF, -0.06);
+      var nTL = project(off - E.LANE_HALF, 1.0);
+      var nTR = project(off + E.LANE_HALF, 1.0);
+      ctx.save();
+      ctx.globalAlpha = 0.20;
+      ctx.beginPath();
+      ctx.moveTo(nBL.x, nBL.y); ctx.lineTo(nTL.x, nTL.y); ctx.lineTo(nTR.x, nTR.y); ctx.lineTo(nBR.x, nBR.y);
+      ctx.closePath();
+      ctx.fillStyle = '#c88a4b';
+      ctx.fill();
       ctx.restore();
     }
 
     function drawPin(c, sx, sy, sc, pin, special, now) {
       var h = Math.max(22, H * 0.125) * sc;
       var w = h * 0.31;
-      var lift = (pin.z || 0) * h * 1.4;
+      var lift = (pin.z || 0) * h * 1.65;
 
-      // Shadow
       c.save();
-      c.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      // Floor shadow shrinks softly as pin flies up
+      var shScale = Math.max(0.35, 1 - (pin.z || 0) * 0.45);
+      c.fillStyle = 'rgba(15, 23, 42, ' + (0.36 * shScale) + ')';
       c.beginPath();
-      c.ellipse(sx, sy + 2, w * 0.85, w * 0.32, 0, 0, Math.PI * 2);
+      c.ellipse(sx, sy + 2, w * 0.88 * shScale, w * 0.34 * shScale, 0, 0, Math.PI * 2);
       c.fill();
 
       c.translate(sx, sy - lift);
@@ -4346,7 +4701,6 @@ var qrcode = function() {
         c.rotate(dir * pin.tilt);
       }
 
-      // Pin body silhouette
       var grad = c.createLinearGradient(-w, 0, w, 0);
       if (special === 'golden') {
         grad.addColorStop(0, '#b45309');
@@ -4378,12 +4732,10 @@ var qrcode = function() {
       c.lineWidth = Math.max(0.8, sc * 1.2);
       c.stroke();
 
-      // Classic red neck stripes
       c.fillStyle = special === 'golden' ? '#dc2626' : (special === 'rainbow' ? '#ffffff' : '#ef4444');
       c.fillRect(-w * 0.44, -h * 0.72, w * 0.88, Math.max(1.5, h * 0.055));
       c.fillRect(-w * 0.42, -h * 0.63, w * 0.84, Math.max(1.5, h * 0.05));
 
-      // Special pin icon badge
       if (special === 'golden' && h > 20) {
         c.font = Math.round(h * 0.34) + 'px system-ui, sans-serif';
         c.textAlign = 'center';
@@ -4398,46 +4750,40 @@ var qrcode = function() {
       c.restore();
     }
 
-    function drawBall(c, sx, sy, r, rot, palIdx, item, now) {
+    function drawBall(c, sx, sy, r, rot, spin, palIdx, item, now) {
       var pal = Data.BALL_PALETTES[palIdx % Data.BALL_PALETTES.length];
       var cy = sy - r * 0.55;
 
       c.save();
-      // Drop shadow
-      c.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      c.fillStyle = 'rgba(15, 23, 42, 0.46)';
       c.beginPath();
-      c.ellipse(sx, sy + r * 0.12, r * 0.96, r * 0.36, 0, 0, Math.PI * 2);
+      c.ellipse(sx, sy + r * 0.12, r * 0.98, r * 0.36, 0, 0, Math.PI * 2);
       c.fill();
 
-      // Special item aura
+      // Special item or spin aura
       if (item === 'rocket') {
-        c.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        c.strokeStyle = 'rgba(56, 189, 248, 0.88)';
         c.lineWidth = 3;
-        c.beginPath();
-        c.arc(sx, cy, r * 1.18, 0, Math.PI * 2);
-        c.stroke();
+        c.beginPath(); c.arc(sx, cy, r * 1.18, 0, Math.PI * 2); c.stroke();
       } else if (item === 'magnet') {
         var mp = 1.15 + 0.15 * Math.sin((now || 0) * 0.012);
         c.strokeStyle = 'rgba(244, 114, 182, 0.85)';
         c.lineWidth = 2.5;
-        c.beginPath();
-        c.arc(sx, cy, r * mp, 0, Math.PI * 2);
-        c.stroke();
+        c.beginPath(); c.arc(sx, cy, r * mp, 0, Math.PI * 2); c.stroke();
       } else if (item === 'big') {
-        c.strokeStyle = 'rgba(251, 146, 60, 0.8)';
+        c.strokeStyle = 'rgba(251, 146, 60, 0.85)';
         c.lineWidth = 3;
-        c.beginPath();
-        c.arc(sx, cy, r * 1.09, 0, Math.PI * 2);
-        c.stroke();
+        c.beginPath(); c.arc(sx, cy, r * 1.09, 0, Math.PI * 2); c.stroke();
       } else if (item === 'cheer') {
         c.strokeStyle = 'rgba(250, 204, 21, 0.9)';
         c.lineWidth = 3;
-        c.beginPath();
-        c.arc(sx, cy, r * 1.14, 0, Math.PI * 2);
-        c.stroke();
+        c.beginPath(); c.arc(sx, cy, r * 1.14, 0, Math.PI * 2); c.stroke();
+      } else if (Math.abs(spin) >= 0.35) {
+        c.strokeStyle = spin < 0 ? 'rgba(251, 191, 36, 0.65)' : 'rgba(56, 189, 248, 0.65)';
+        c.lineWidth = 2;
+        c.beginPath(); c.arc(sx, cy, r * 1.10, 0, Math.PI * 2); c.stroke();
       }
 
-      // Main sphere
       var g = c.createRadialGradient(sx - r * 0.32, cy - r * 0.35, r * 0.12, sx, cy, r);
       g.addColorStop(0, pal.hi);
       g.addColorStop(0.45, pal.main);
@@ -4447,24 +4793,37 @@ var qrcode = function() {
       c.fillStyle = g;
       c.fill();
 
-      // Rotating finger holes
+      // Spin-tilted rotating swirl band + finger holes
+      c.save();
+      c.beginPath();
+      c.arc(sx, cy, r, 0, Math.PI * 2);
+      c.clip();
+
+      var spinTilt = (spin || 0) * 0.85;
       var ang = rot || 0;
-      var holeDist = r * 0.34;
-      var hr = Math.max(1.8, r * 0.11);
-      c.fillStyle = 'rgba(15, 23, 42, 0.65)';
+      c.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      c.lineWidth = Math.max(2, r * 0.16);
+      c.beginPath();
+      c.ellipse(sx, cy + Math.sin(ang) * r * 0.35, r * 0.95, r * 0.28, spinTilt, 0, Math.PI * 2);
+      c.stroke();
+
+      var holeDist = r * 0.36;
+      var hr = Math.max(1.8, r * 0.115);
+      c.fillStyle = 'rgba(15, 23, 42, 0.70)';
       var holes = [
-        [Math.cos(ang) * holeDist, Math.sin(ang) * holeDist * 0.7],
-        [Math.cos(ang + 0.65) * holeDist, Math.sin(ang + 0.65) * holeDist * 0.7],
-        [Math.cos(ang + 0.32) * (holeDist * 0.38), Math.sin(ang + 0.32) * (holeDist * 0.38) + r * 0.24]
+        [Math.cos(ang + spinTilt) * holeDist, Math.sin(ang) * holeDist * 0.75],
+        [Math.cos(ang + spinTilt + 0.62) * holeDist, Math.sin(ang + 0.55) * holeDist * 0.75],
+        [Math.cos(ang + spinTilt + 0.31) * (holeDist * 0.42), Math.sin(ang + 0.28) * (holeDist * 0.42) + r * 0.24]
       ];
       for (var hi = 0; hi < holes.length; hi++) {
         c.beginPath();
         c.arc(sx + holes[hi][0], cy + holes[hi][1], hr, 0, Math.PI * 2);
         c.fill();
       }
+      c.restore();
 
-      // Gloss specular highlight
-      c.fillStyle = 'rgba(255, 255, 255, 0.34)';
+      // Specular gloss highlight
+      c.fillStyle = 'rgba(255, 255, 255, 0.38)';
       c.beginPath();
       c.ellipse(sx - r * 0.32, cy - r * 0.34, r * 0.24, r * 0.13, -0.6, 0, Math.PI * 2);
       c.fill();
@@ -4490,6 +4849,9 @@ var qrcode = function() {
       resize: resize,
       draw: drawLane,
       project: project,
+      clearFx: clearFx,
+      emitSpark: emitSpark,
+      addShockwave: addShockwave,
       getSize: function () { return { w: W, h: H }; }
     };
   }
@@ -4733,8 +5095,14 @@ var qrcode = function() {
   var mySeat = 0;
   var lastConfig = null;
   var ballX0 = 0;
+  var spinSetting = 0; // -1.0 (左フック) .. 0 (直球) .. +1.0 (右スライス)
   var armedItem = null;
-  var animState = null; // { result, frameIdx, startTs, soundCursor }
+  var animState = null;
+  var pinsetterState = null; // { mode: 'sweep'|'drop', startTs, dur, pins, resetRack, onDone }
+  var camZoom = 1.0;
+  var shakeMag = 0;
+  var flashAlpha = 0;
+  var monitorState = { emoji: '🐻', headline: 'ふらっとボウリング', subline: '狙いを定めてスワイプ！' };
   var cpuTimer = 0;
   var cutinTimer = 0;
 
@@ -4742,8 +5110,47 @@ var qrcode = function() {
   var playConfetti = Rend.createConfetti($('playConfetti'));
   var resConfetti = Rend.createConfetti($('resConfetti'));
 
+  function spinLabelText(sp) {
+    if (sp <= -0.55) return '↶強フック';
+    if (sp <= -0.18) return '↶左フック';
+    if (sp >= 0.55) return '↷強スライス';
+    if (sp >= 0.18) return '↷右スライス';
+    return '直球';
+  }
+  function syncSpinUI() {
+    var lbl = $('spinLbl');
+    if (lbl) lbl.textContent = spinLabelText(spinSetting);
+    if ($('spinSlider')) $('spinSlider').value = String(Math.round(spinSetting * 100));
+  }
+  function updateAimMonitor() {
+    if (!G) return;
+    var p = G.players[G.curPlayer];
+    var streak = E.countStrikeStreak(p.rolls, G.totalFrames);
+    var upCount = 0;
+    for (var i = 0; i < 10; i++) if (G.standing[i]) upCount++;
+    var gInfo = E.currentGimmick(G);
+
+    var hl = p.name + ' の番！';
+    var sub = '立ち位置＆カーブを決めてスワイプ！';
+    if (streak >= 3) { hl = '🔥 パーフェクトの予感！'; sub = streak + '連続ストライク中！絶好調！'; }
+    else if (streak === 2) { hl = '🔥 ターキー狙えるぞ！'; sub = 'ダブル達成！3連続なるか！？'; }
+    else if (streak === 1) { hl = '✨ ダブルのチャンス！'; sub = 'いいリズム！ポケットを狙おう'; }
+    else if (upCount < 10) { hl = '🎯 スペアチャンス！（残り' + upCount + '本）'; sub = '残りのピンを確実に仕留めよう！'; }
+    else if (Math.abs(spinSetting) >= 0.45) {
+      hl = spinSetting < 0 ? '🌀 強烈な左フックセット！' : '🌀 鋭い右スライスセット！';
+      sub = '後半のドライゾーンでグイッと曲がるよ！';
+    } else if (gInfo && gInfo.type === 'golden') {
+      hl = '🐻 ふーさん金ピン出現！';
+      sub = '金色のピンを倒すと+5点ボーナス！';
+    } else if (gInfo && gInfo.type === 'double') {
+      hl = '✨ ダブルスコアフレーム！';
+      sub = 'ストライクで大量得点のチャンス！';
+    }
+    monitorState = { emoji: p.emoji || '🐻', headline: hl, subline: sub };
+  }
+
   function isMyTurn() {
-    if (!G || G.phase !== 'aim' || animState) return false;
+    if (!G || G.phase !== 'aim' || animState || pinsetterState) return false;
     var p = G.players[G.curPlayer];
     if (!p || p.cpu != null) return false;
     if (netMode === 'local') return true;
@@ -4754,9 +5161,16 @@ var qrcode = function() {
     clearTimeout(cpuTimer);
     clearTimeout(cutinTimer);
     animState = null;
+    pinsetterState = null;
+    camZoom = 1.0;
+    shakeMag = 0;
+    flashAlpha = 0;
     armedItem = null;
     ballX0 = 0;
+    spinSetting = 0;
     $('posSlider').value = '0';
+    syncSpinUI();
+    renderer.clearFx();
     netMode = modeFlag || 'local';
     mySeat = seatIdx != null ? seatIdx : 0;
     lastConfig = config;
@@ -4873,9 +5287,12 @@ var qrcode = function() {
       $('itemsRow').classList.add('hide');
     }
 
-    // Position slider & hint
+    // Position & spin sliders + hint + overhead monitor
     $('posSlider').disabled = !canAct;
     $('btnCenterPos').disabled = !canAct;
+    $('spinSlider').disabled = !canAct;
+    $('btnResetSpin').disabled = !canAct;
+    if (!animState && !pinsetterState) updateAimMonitor();
     if (animState) {
       $('stageHint').classList.add('hide');
     } else if (canAct) {
@@ -4889,14 +5306,15 @@ var qrcode = function() {
     }
   }
 
-  function showCutin(mainText, subText, celebrate) {
+  function showCutin(mainText, subText, celebrate, isStrike) {
     $('cutinMain').textContent = mainText;
     $('cutinSub').textContent = subText || '';
     $('cutinSub').classList.toggle('hide', !subText);
+    $('cutin').classList.toggle('strike', !!isStrike);
     $('cutin').classList.add('show');
-    if (celebrate) playConfetti.burst(42, reducedMotion);
+    if (celebrate) playConfetti.burst(isStrike ? 68 : 42, reducedMotion);
     clearTimeout(cutinTimer);
-    cutinTimer = setTimeout(hideCutin, reducedMotion ? 900 : 1450);
+    cutinTimer = setTimeout(hideCutin, reducedMotion ? 900 : (isStrike ? 1650 : 1400));
   }
   function hideCutin() {
     $('cutin').classList.remove('show');
@@ -4930,7 +5348,15 @@ var qrcode = function() {
 
     var result = E.applyThrow(G, params);
     armedItem = null;
-    Snd.startRoll();
+    renderer.clearFx();
+    Snd.startRoll(result.params.speed);
+
+    var curveTxt = spinLabelText(result.params.spin);
+    monitorState = {
+      emoji: pBefore.emoji || '🐻',
+      headline: Math.abs(result.params.spin) >= 0.35 ? '🌀 ナイスカーブ！' : '🎳 いい球だ！',
+      subline: result.sim.speedKmh + ' km/h｜' + curveTxt
+    };
 
     animState = {
       result: result,
@@ -4939,15 +5365,19 @@ var qrcode = function() {
       activeItem: result.params.item,
       frameIdx: 0,
       soundIdx: 0,
+      pinHitCount: 0,
+      hitStopUntil: 0,
+      impactTriggered: false,
       lastTs: performance.now(),
       accum: 0
     };
     renderPlayUI();
   }
 
-  function finishThrowAnimation() {
+  function finishThrowAnimation(skipPinsetter) {
     if (!animState) return;
     var res = animState.result;
+    var lastFrame = res.sim.frames[res.sim.frames.length - 1];
     animState = null;
     Snd.stopRoll();
 
@@ -4958,14 +5388,28 @@ var qrcode = function() {
 
     if (res.isStrike) {
       Snd.strike(res.strikeStreak);
-      showCutin(res.callout, subParts.join(' '), true);
+      if (!reducedMotion) {
+        flashAlpha = 1.0;
+        shakeMag = 7.5;
+        renderer.addShockwave(0, 0.84, '#fde047', true);
+      }
+      monitorState = {
+        emoji: '🐻',
+        headline: res.strikeStreak >= 3 ? '🔥 圧巻の' + res.callout : '🎉 お見事ストライク！',
+        subline: res.sim.speedKmh + ' km/h｜' + spinLabelText(res.params.spin)
+      };
+      showCutin(res.callout, subParts.join(' '), true, true);
     } else if (res.isSpare) {
       Snd.spare();
-      showCutin(res.callout, subParts.join(' '), true);
+      if (!reducedMotion) renderer.addShockwave(0, 0.84, '#38bdf8', false);
+      monitorState = { emoji: '🐻', headline: '👏 ナイススペア！', subline: res.sim.speedKmh + ' km/h｜完璧なカバー！' };
+      showCutin(res.callout, subParts.join(' '), true, false);
     } else if (res.gutter) {
-      showCutin('GUTTER...', subParts.join(' '), false);
+      monitorState = { emoji: '🐻', headline: '💦 あっ、ガター！', subline: '次はカーブか立ち位置を調整しよう' };
+      showCutin('GUTTER...', subParts.join(' '), false, false);
     } else {
-      showCutin(res.callout, subParts.join(' '), res.goldenHit);
+      monitorState = { emoji: '🐻', headline: res.pinsDown + '本倒した！', subline: res.sim.speedKmh + ' km/h｜' + spinLabelText(res.params.spin) };
+      showCutin(res.callout, subParts.join(' '), res.goldenHit, false);
     }
 
     ballX0 = 0;
@@ -4973,7 +5417,24 @@ var qrcode = function() {
 
     if (res.gameOver || G.phase === 'end') {
       setTimeout(showResults, reducedMotion ? 600 : 1550);
+      return;
+    }
+
+    // Crisp 0.55s pinsetter sweep (+ drop if rack resets)
+    if (!skipPinsetter && !reducedMotion) {
+      var rackReset = res.frameDone || res.isStrike || res.isSpare;
+      Snd.pinsetter();
+      pinsetterState = {
+        mode: 'sweep',
+        startTs: performance.now(),
+        dur: 300,
+        pins: lastFrame ? lastFrame.pins : [],
+        rackReset: rackReset,
+        gimmick: E.currentGimmick(G)
+      };
+      renderPlayUI();
     } else {
+      pinsetterState = null;
       renderPlayUI();
       scheduleCpuIfNeeded();
     }
@@ -5046,28 +5507,90 @@ var qrcode = function() {
     if (!G || $('sPlay').classList.contains('hide')) return;
     renderer.resize();
 
+    // Decay flash & shake smoothly
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.055);
+    if (shakeMag > 0) shakeMag = Math.max(0, shakeMag * 0.84 - 0.15);
+
     if (animState) {
-      var dt = Math.min(0.05, (now - animState.lastTs) / 1000);
-      animState.lastTs = now;
-      var stepScale = reducedMotion ? 2.2 : 1.0;
-      animState.accum += dt * 60 * stepScale;
-      while (animState.accum >= 1 && animState) {
-        animState.accum -= 1;
-        animState.frameIdx++;
-        // Trigger sound events at matching frame
-        var evs = animState.result.sim.events;
-        while (animState.soundIdx < evs.length && evs[animState.soundIdx].f <= animState.frameIdx) {
-          var ev = evs[animState.soundIdx++];
-          if (ev.kind === 'pin') Snd.pinHit(ev.intensity);
-          else if (ev.kind === 'bumper') Snd.bumper();
-          else if (ev.kind === 'gutter') Snd.gutter();
+      if (now < animState.hitStopUntil) {
+        animState.lastTs = now;
+      } else {
+        var dt = Math.min(0.05, (now - animState.lastTs) / 1000);
+        animState.lastTs = now;
+        var stepScale = reducedMotion ? 2.2 : 1.0;
+        animState.accum += dt * 60 * stepScale;
+        while (animState.accum >= 1 && animState) {
+          animState.accum -= 1;
+          animState.frameIdx++;
+          var evs = animState.result.sim.events;
+          while (animState.soundIdx < evs.length && evs[animState.soundIdx].f <= animState.frameIdx) {
+            var ev = evs[animState.soundIdx++];
+            if (ev.kind === 'pin') {
+              animState.pinHitCount++;
+              Snd.pinHit(ev.intensity, animState.pinHitCount);
+              if (!reducedMotion && ev.x != null) renderer.emitSpark(ev.x, ev.y, '#fde68a', 3);
+              if (!animState.impactTriggered) {
+                animState.impactTriggered = true;
+                if (!reducedMotion && animState.result.isStrike) {
+                  animState.hitStopUntil = now + 45;
+                  shakeMag = Math.max(shakeMag, 6.0);
+                  flashAlpha = Math.max(flashAlpha, 0.7);
+                  renderer.addShockwave(ev.x || 0, ev.y || 0.82, '#fde047', true);
+                } else if (!reducedMotion && ev.intensity > 0.6) {
+                  shakeMag = Math.max(shakeMag, 3.0);
+                }
+              }
+            } else if (ev.kind === 'bumper') {
+              Snd.bumper();
+            } else if (ev.kind === 'gutter') {
+              Snd.gutter();
+            }
+          }
+          if (animState.frameIdx >= animState.result.sim.frames.length - 1) {
+            finishThrowAnimation(false);
+            break;
+          }
         }
-        if (animState.frameIdx >= animState.result.sim.frames.length - 1) {
-          finishThrowAnimation();
-          break;
+      }
+    } else if (pinsetterState) {
+      var elapsed = now - pinsetterState.startTs;
+      var prog = Math.min(1, elapsed / pinsetterState.dur);
+      pinsetterState.progress = prog;
+      if (prog >= 1) {
+        if (pinsetterState.mode === 'sweep' && pinsetterState.rackReset) {
+          pinsetterState = {
+            mode: 'drop',
+            startTs: now,
+            dur: 260,
+            progress: 0,
+            pins: E.PIN_LAYOUT.map(function (pl, i) {
+              return { x: pl.x, y: pl.y, z: 0, tilt: 0, rot: 0, alive: !!G.standing[i], knocked: false };
+            }),
+            rackReset: false,
+            gimmick: E.currentGimmick(G)
+          };
+        } else {
+          pinsetterState = null;
+          renderPlayUI();
+          scheduleCpuIfNeeded();
         }
       }
     }
+
+    var targetZoom = 1.0;
+    if (animState && !reducedMotion) {
+      var frZ = animState.result.sim.frames[Math.min(animState.frameIdx, animState.result.sim.frames.length - 1)];
+      if (frZ && frZ.ball) {
+        Snd.updateRoll(animState.result.params.speed, frZ.ball.y >= E.OIL_END_Y);
+        if (frZ.ball.y > 0.36) {
+          targetZoom = 1.0 + clamp((frZ.ball.y - 0.36) / 0.48, 0, 1) * 0.16;
+        }
+      }
+    }
+    camZoom += (targetZoom - camZoom) * 0.14;
+
+    var sx = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 2 : 0;
+    var sy = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 1.6 : 0;
 
     if (animState) {
       var fr = animState.result.sim.frames[Math.min(animState.frameIdx, animState.result.sim.frames.length - 1)];
@@ -5078,9 +5601,32 @@ var qrcode = function() {
         pins: fr.pins,
         ball: fr.ball,
         ballX0: ballX0,
+        spinSetting: spinSetting,
         paletteIdx: animState.paletteIdx,
         activeItem: animState.activeItem,
-        gimmick: animState.gimmick
+        gimmick: animState.gimmick,
+        monitor: monitorState,
+        camZoom: camZoom,
+        shakeX: sx,
+        shakeY: sy,
+        flashAlpha: flashAlpha,
+        reducedMotion: reducedMotion
+      }, now);
+    } else if (pinsetterState && G) {
+      renderer.draw({
+        phase: 'aim',
+        canThrow: false,
+        standing: G.standing,
+        pins: pinsetterState.pins,
+        ball: null,
+        pinsetter: pinsetterState,
+        gimmick: pinsetterState.gimmick,
+        monitor: monitorState,
+        camZoom: camZoom,
+        shakeX: sx,
+        shakeY: sy,
+        flashAlpha: flashAlpha,
+        reducedMotion: reducedMotion
       }, now);
     } else if (G) {
       var staticPins = E.PIN_LAYOUT.map(function (pl, i) {
@@ -5097,13 +5643,21 @@ var qrcode = function() {
           y: 0.02,
           r: armedItem === 'big' ? 0.092 * 1.58 : 0.092,
           rot: 0,
+          spin: spinSetting,
           inGutter: false
         },
         ballX0: ballX0,
+        spinSetting: spinSetting,
         aimPreview: aimPreview,
         paletteIdx: curP ? curP.paletteIdx : 0,
         activeItem: armedItem,
-        gimmick: E.currentGimmick(G)
+        gimmick: E.currentGimmick(G),
+        monitor: monitorState,
+        camZoom: camZoom,
+        shakeX: sx,
+        shakeY: sy,
+        flashAlpha: flashAlpha,
+        reducedMotion: reducedMotion
       }, now);
     }
   }
@@ -5136,7 +5690,7 @@ var qrcode = function() {
     var curvePx = (pEnd.x - mid.x) - (mid.x - p0.x); // positive if curving right near release
     var altCurve = (mid.x - chordX);
     var spinRaw = (curvePx * 0.65 - altCurve * 0.45) / Math.max(45, rect.width * 0.16);
-    var spin = clamp(spinRaw, -0.95, 0.95);
+    var spin = clamp(spinSetting + spinRaw * 0.85, -1.0, 1.0);
 
     return {
       x0: ballX0,
@@ -5211,6 +5765,17 @@ var qrcode = function() {
     Snd.click();
     ballX0 = 0;
     $('posSlider').value = '0';
+  };
+  $('spinSlider').oninput = function () {
+    spinSetting = clamp((+this.value) / 100, -1.0, 1.0);
+    syncSpinUI();
+    updateAimMonitor();
+  };
+  $('btnResetSpin').onclick = function () {
+    Snd.click();
+    spinSetting = 0;
+    syncSpinUI();
+    updateAimMonitor();
   };
 
   /* ===== Title & Modal Wiring ===== */
@@ -5602,8 +6167,18 @@ var qrcode = function() {
     get animState() { return animState; },
     get armedItem() { return armedItem; },
     commitThrow: commitThrow,
+    setPos: function (x) {
+      ballX0 = clamp(x, -0.70, 0.70);
+      $('posSlider').value = String(Math.round(ballX0 * 100));
+    },
+    setSpin: function (sp) {
+      spinSetting = clamp(sp, -1.0, 1.0);
+      syncSpinUI();
+      updateAimMonitor();
+    },
     finishNow: function () {
-      if (animState) finishThrowAnimation();
+      if (animState) finishThrowAnimation(true);
+      pinsetterState = null;
     },
     fastFinishGame: function () {
       if (!G) return;
