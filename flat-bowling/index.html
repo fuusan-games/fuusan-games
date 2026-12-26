@@ -600,6 +600,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <ul>
       <li>公式ボウリングルール（ストライク・スペア・最終フレーム最大3投・スプリット判定）。</li>
       <li>10フレーム（標準）と5フレーム（サクッと）を選べます。</li>
+      <li><strong>1番ピンの真正面ど真ん中</strong>にストレートで当てると、ピンが左右に割れて<strong>7-10などのスプリットや端ピン</strong>が残りやすくなります（🔥豪速ほど割れやすい）。<strong>カーブでポケット（1-3番／1-2番の間）に斜めから</strong>入れるとストライクが出やすくなります。</li>
+      <li>🍃ソフト＝よく曲がるが当たりは軽め／⚡標準＝安定の王道／🔥豪速＝ど真ん中は割れやすいが、角度をつけたポケットや2投目の吹き飛ばしで強い。</li>
     </ul>
     <p><strong>🎉 パーティーモード</strong></p>
     <ul>
@@ -2937,7 +2939,7 @@ var qrcode = function() {
   var ALL_CHARS = [BOWLER_CHAR].concat(CHARS);
 
   var POWER_MODES = {
-    soft:   { id: 'soft',   icon: '🍃', name: 'ソフト', baseSpeed: 0.45, minKmh: 18, maxKmh: 23, speedMult: 0.72, curveMult: 1.24, pinBoost: 0.88, desc: '遅め・大きく曲がる' },
+    soft:   { id: 'soft',   icon: '🍃', name: 'ソフト', baseSpeed: 0.45, minKmh: 18, maxKmh: 23, speedMult: 0.72, curveMult: 1.24, pinBoost: 1.12, desc: '遅め・大きく曲がる' },
     normal: { id: 'normal', icon: '⚡', name: '標準',   baseSpeed: 0.76, minKmh: 25, maxKmh: 30, speedMult: 1.00, curveMult: 1.00, pinBoost: 1.00, desc: 'バランス重視' },
     hard:   { id: 'hard',   icon: '🔥', name: '豪速',   baseSpeed: 0.96, minKmh: 33, maxKmh: 40, speedMult: 1.24, curveMult: 0.72, pinBoost: 1.28, desc: '超高速・強烈弾き' }
   };
@@ -3261,6 +3263,8 @@ var qrcode = function() {
   var GUTTER_RAIL = 0.955;
   var R_BALL_BASE = 0.092;
   var R_PIN = 0.048;
+  var NOSE_ANGLE = 0.16;  // |vx| < |vy| * 0.16 ≒ 入射角 9度未満を「ストレート」とみなす
+  var NOSE_OFFSET = 0.040; // 1番ピン中心からこの範囲なら「ど真ん中」
   var OIL_END_Y = 0.50; // ~62.5% of lane length to headpin (0.80): oil zone -> dry break zone
 
   function hookAccelAt(y, effSpin) {
@@ -3377,6 +3381,8 @@ var qrcode = function() {
     var events = [];
     var hitCount = 0;
     var firstHitFrame = -1;
+    var firstPinTouched = false;
+    var noseSplit = 0;
     var settleSteps = 0;
 
     // Precompute magnet target center (centroid of standing pins)
@@ -3438,6 +3444,8 @@ var qrcode = function() {
 
       // 3. Ball vs Pin collisions (lively 3D-feel loft & scatter, scaled by powerMode)
       var cheerBoost = (isCheer ? 1.24 : 1.0) * pProf.pinBoost;
+      // ど真ん中ストレート判定：1投につき1回だけ、最初にボールが触れたピンで判定する
+      // （noseSplit > 0 のあいだ、ピンは左右へ真っ二つに割れ、真ん中を突き抜けたピンはコーナーへ届きにくい）
       var colRadius = ball.r + R_PIN * (isCheer ? 1.16 : 1.0);
       if (!ball.inGutter && ball.y > 0.65 && ball.y < 1.15) {
         for (var pIdx = 0; pIdx < 10; pIdx++) {
@@ -3460,8 +3468,22 @@ var qrcode = function() {
               var rest = 0.90;
               var jImp = (1 + rest) * vn / (1 / mBall + 1 / 1.0);
               var pinPush = (jImp / 1.0) * 1.22 * cheerBoost;
-              pin.vx += nx * pinPush;
-              pin.vy += ny * pinPush;
+              if (!firstPinTouched) {
+                firstPinTouched = true;
+                var straightIn = Math.abs(ball.vx) < Math.abs(ball.vy) * NOSE_ANGLE;
+                var centered = pIdx === 0 && Math.abs(pin.x - ball.x) < NOSE_OFFSET;
+                if (straightIn && centered && item !== 'big' && item !== 'rocket' && item !== 'cheer') {
+                  noseSplit = pProf.id === 'hard' ? 1.35 : (pProf.id === 'soft' ? 0.7 : 0.85);
+                }
+              }
+              if (noseSplit > 0) {
+                // 正面衝突：ピンは前後方向へ押され、横方向の散らばりを抑える
+                pin.vx += nx * pinPush * Math.max(0.15, 1 - 0.55 * noseSplit);
+                pin.vy += ny * pinPush;
+              } else {
+                pin.vx += nx * pinPush;
+                pin.vy += ny * pinPush;
+              }
               // Off-center hit + hook spin adds extra energetic pin whip
               var cross = nx * ball.vy - ny * ball.vx;
               pin.vx += -ny * cross * 0.25 + effSpin * 0.12;
@@ -3545,9 +3567,14 @@ var qrcode = function() {
             var pvn = prx * pnx + pry * pny;
             if (pvn > 0) {
               var imp = pvn * 0.96 * cheerBoost;
-              pA.vx -= pnx * imp * 0.56;
+              var latKeep = 1;
+              if (noseSplit > 0) {
+                // 横方向へ渡る力を弱め、前後方向は保つ → 端のピン（4・6・7・10番）が残りやすい
+                latKeep = 1 - 0.74 * Math.min(2, noseSplit) * Math.min(1, Math.abs(pnx) * 1.6);
+              }
+              pA.vx -= pnx * imp * 0.56 * latKeep;
               pA.vy -= pny * imp * 0.56;
-              pB.vx += pnx * imp * 0.98;
+              pB.vx += pnx * imp * 0.98 * latKeep;
               pB.vy += pny * imp * 0.98;
 
               if (!pB.knocked && Math.hypot(pB.vx, pB.vy) > pinMoveThreshold) {
