@@ -6,6 +6,7 @@
 
 | ゲーム | 人数 | |
 |---|---|---|
+| [ふらっとボウリング](https://fuusan-games.github.io/fuusan-games/flat-bowling/) | 1〜4人 | オンライン／1台・対戦（ひろば内） |
 | [ふらっとすごろく](https://fuusan-games.github.io/fuusan-games/flat-sugoroku/) | 2〜6人 | オンライン／1台・対戦（ひろば内） |
 | [もぎたて果樹園](https://fuusan-games.github.io/fuusan-games/mogitate-kajuen/) | 2〜4人 | オンライン／1台・対戦（ひろば内） |
 | [いらないクマ！](https://fuusan-games.github.io/iranai-kuma/) | 3〜7人 | オンライン・対戦 |
