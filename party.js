@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var GAMES = [
+    ['foo-pon', '🃏', 'フーポン！ポイントゲット'],
     ['flat-kart', '🏎️', 'フーカートGP'],
     ['flat-bowling', '🎳', 'ふらっとボウリング'],
     ['flat-sugoroku', '🎲', 'ふらっとすごろく'],
@@ -20,7 +21,7 @@
     ['niwatoridori', '🐔', 'ニワトリドリ'], ['flat-creatures', '🐲', 'ふらっとクリーチャーズ（2人）'], ['genjuu-duel', '🐉', '幻獣デュエル（2人）']
   ];
   // パーティー対応済みのゲーム（順次ふやす）
-  var READY = ['flat-kart', 'flat-bowling', 'flat-sugoroku', 'mogitate-kajuen', 'shitterukko', 'mojikakushi-battle', 'hentekko-paint', 'iranai-kuma', 'zurekko', 'todoke-koibumi', 'sukusuku-garden', 'oukoku-souha', 'niwatoridori', 'koroiro', 'nanamekuri', 'gomoji-pitari', 'yobigoe-yakata', 'oboete-order', 'fuuma-no-toki', 'tatoete-narabe', 'mienai-meiro', 'oboeteru-watashi', 'hitokoto-hint', 'kakutori-jin', 'iro-tile-koubou', 'suuretsu-jin', 'moribiraki', 'flat-creatures', 'genjuu-duel'];
+  var READY = ['foo-pon', 'flat-kart', 'flat-bowling', 'flat-sugoroku', 'mogitate-kajuen', 'shitterukko', 'mojikakushi-battle', 'hentekko-paint', 'iranai-kuma', 'zurekko', 'todoke-koibumi', 'sukusuku-garden', 'oukoku-souha', 'niwatoridori', 'koroiro', 'nanamekuri', 'gomoji-pitari', 'yobigoe-yakata', 'oboete-order', 'fuuma-no-toki', 'tatoete-narabe', 'mienai-meiro', 'oboeteru-watashi', 'hitokoto-hint', 'kakutori-jin', 'iro-tile-koubou', 'suuretsu-jin', 'moribiraki', 'flat-creatures', 'genjuu-duel'];
   var HUB = 'fuusan-games';
   var SS = 'fuu-party';
   var Q = new URLSearchParams(location.search);
@@ -31,7 +32,7 @@
   if (info && norm(info.code).length !== 4) info = null;
   if (info) { try { sessionStorage.setItem(SS, JSON.stringify(info)); } catch (e) {} }
   // ひろばの中にあるゲーム。URL は /<hub>/<game>/ （party.js の隣）。ほかのゲームはひろばの1つ上。
-  var NESTED = { 'flat-kart': 1, 'flat-bowling': 1, 'flat-sugoroku': 1, 'mogitate-kajuen': 1 };
+  var NESTED = { 'foo-pon': 1, 'flat-kart': 1, 'flat-bowling': 1, 'flat-sugoroku': 1, 'mogitate-kajuen': 1 };
   // party.js 自身のディレクトリがひろばのルート（/fuusan-games/ または /）
   var HUB_ROOT = (function () {
     var s = document.currentScript;
