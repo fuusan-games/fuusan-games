@@ -6,6 +6,7 @@
 
 | ゲーム | 人数 | |
 |---|---|---|
+| [フーポン！ポイントゲット](https://fuusan-games.github.io/fuusan-games/foo-pon/) | 1〜6人 | オンライン・対戦（ひろば内） |
 | [フーカートGP](https://fuusan-games.github.io/fuusan-games/flat-kart/) | 1〜4人 | オンライン／1台・対戦（ひろば内） |
 | [ふらっとボウリング](https://fuusan-games.github.io/fuusan-games/flat-bowling/) | 1〜4人 | オンライン／1台・対戦（ひろば内） |
 | [ふらっとすごろく](https://fuusan-games.github.io/fuusan-games/flat-sugoroku/) | 2〜6人 | オンライン／1台・対戦（ひろば内） |
