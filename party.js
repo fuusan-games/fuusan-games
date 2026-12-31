@@ -29,6 +29,7 @@
   function norm(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); }
   var info = null;
   if (Q.get('party')) info = { code: norm(Q.get('party')), name: String(Q.get('pn') || '').slice(0, 10), host: Q.get('ph') === '1' };
+  else if (Q.get('join')) { try { sessionStorage.removeItem(SS); } catch (e) {} }   // 招待リンク（?join=）で来たら、前の部屋の記憶は使わない
   else { try { info = JSON.parse(sessionStorage.getItem(SS)); } catch (e) {} }
   if (info && norm(info.code).length !== 4) info = null;
   if (info) { try { sessionStorage.setItem(SS, JSON.stringify(info)); } catch (e) {} }
