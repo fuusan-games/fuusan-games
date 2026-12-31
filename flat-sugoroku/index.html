@@ -3787,21 +3787,74 @@ $('goOnline').onclick = function () { $('onName').value = localStorage.getItem('
 
 /* ---------- オンライン ---------- */
 var ID_PREFIX = 'flatsugoroku-v1-', CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-var ICE = Q.get('ice') ? Q.get('ice').split(',').map(function (u) { return { urls: u }; }) : [{ urls: 'stun:stun.l.google.com:19302' }];
-var PEER_OPTS = { debug: 1, config: { iceServers: ICE } };
+// PeerJS 標準の STUN+TURN を残す。?ice= のときだけ上書きする
+var PEER_OPTS = { debug: 1 };
+if (Q.get('ice')) PEER_OPTS.config = { iceServers: Q.get('ice').split(',').map(function (u) { return { urls: u }; }) };
 if (Q.get('peerhost')) { PEER_OPTS.host = Q.get('peerhost'); PEER_OPTS.port = +Q.get('peerport'); PEER_OPTS.path = Q.get('peerpath') || '/'; PEER_OPTS.secure = false; }
 var peer = null, conns = [], hostConn = null, lobby = null, roomCode = '', myNameStr = '';
 var PARTY = window.FuuParty && window.FuuParty.info;
+var hostOpenTries = 0, lastPeerMsg = 0, hbTimer = null, sigWatchOn = false;
+function peerErrText(t) {
+  if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return 'つなぐためのサーバーに届きません。電波やWi-Fiを確かめて、少し待ってね';
+  if (t === 'browser-incompatible') return 'このブラウザはオンライン対戦に対応していません';
+  if (t === 'unavailable-id') return '前の部屋の情報がまだ残っています。少し待ってからもう一度ためしてね';
+  if (t === 'peer-unavailable') return 'その部屋が見つかりません';
+  return '通信がうまくいきませんでした。電波を確かめて、もう一度ためしてね';
+}
+function ensureSignaling() {
+  if (!peer || peer.destroyed) return;
+  if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
+}
+function bindPeerLife(p) {
+  p.on('disconnected', function () {
+    if (p !== peer) return;
+    setTimeout(ensureSignaling, 700);
+  });
+}
+function startSigWatch() {
+  if (sigWatchOn) return;
+  sigWatchOn = true;
+  setInterval(function () {
+    ensureSignaling();
+    if (mode === 'client' && peer && !peer.destroyed && !(hostConn && hostConn.open)) {
+      if (peer.disconnected) ensureSignaling();
+    }
+  }, 5000);
+  if (!hbTimer) hbTimer = setInterval(sgHeartbeat, 4000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) onSgWake(); });
+  window.addEventListener('pageshow', function () { onSgWake(); });
+  window.addEventListener('online', function () { onSgWake(); });
+}
+function onSgWake() {
+  ensureSignaling();
+  if (mode === 'client' && !(hostConn && hostConn.open) && typeof sgGuestRetry === 'function') sgGuestRetry();
+}
+function sgHeartbeat() {
+  var now = Date.now();
+  if (mode === 'host') {
+    conns.forEach(function (c) { try { if (c.open) c.send({ t: 'fuu-ping', ts: now }); } catch (e) {} });
+  } else if (mode === 'client' && hostConn && hostConn.open) {
+    try { hostConn.send({ t: 'fuu-ping', ts: now }); } catch (e) {}
+    if (lastPeerMsg && now - lastPeerMsg > 14000 && typeof sgGuestRetry === 'function') sgGuestRetry();
+  }
+}
+var sgGuestRetry = null;
 function genCode() { var s = ''; for (var i = 0; i < 4; i++) s += CODE_CH[Math.floor(Math.random() * CODE_CH.length)]; return s; }
 function myName() { var n = $('onName').value.trim().slice(0, 10); if (!n) { toast('なまえを入れてね'); return null; } localStorage.setItem('sg_name', n); return n; }
 $('mkRoom').onclick = function () {
   var nm = myName(); if (!nm) return; mode = 'host'; roomCode = (PARTY && PARTY.host) ? PARTY.code : (resumeCode || Q.get('code') || genCode());
   lobby = [{ name: nm, emoji: '🙂', seat: 'host' }];
+  startSigWatch();
   peer = new Peer(ID_PREFIX + roomCode, PEER_OPTS);
-  peer.on('open', function () { if (G) { mySeat = 0; toast('ゲームを再開しました'); changed(); } else renderLobby(); });
-  peer.on('error', function (e) { if (e.type === 'unavailable-id' && (PARTY || resumeCode)) { try { peer.destroy(); } catch (x) {} toast('部屋を開いています…'); setTimeout(function () { $('mkRoom').onclick(); }, 2500); } else if (e.type === 'unavailable-id') { roomCode = genCode(); toast('コードを作り直します'); setTimeout(function () { $('mkRoom').onclick(); }, 300); } else toast('通信エラー：' + e.type); });
+  bindPeerLife(peer);
+  peer.on('open', function () { hostOpenTries = 0; if (G) { mySeat = 0; toast('ゲームを再開しました'); changed(); } else renderLobby(); });
+  peer.on('error', function (e) { if (e.type === 'unavailable-id' && (PARTY || resumeCode) && hostOpenTries < 25) { hostOpenTries++; try { peer.destroy(); } catch (x) {} toast('部屋を開いています…（' + hostOpenTries + '）'); setTimeout(function () { $('mkRoom').onclick(); }, 2500); } else if (e.type === 'unavailable-id' && !(PARTY || resumeCode)) { roomCode = genCode(); toast('コードを作り直します'); setTimeout(function () { $('mkRoom').onclick(); }, 300); } else toast(peerErrText(e.type)); });
   peer.on('connection', function (c) {
-    c.on('data', function (m) { hostRecv(c, m); });
+    c.on('data', function (m) {
+      if (m && m.t === 'fuu-ping') { try { c.send({ t: 'fuu-pong', ts: m.ts }); } catch (e) {} return; }
+      if (m && m.t === 'fuu-pong') return;
+      hostRecv(c, m);
+    });
     c.on('close', function () {
       conns = conns.filter(function (x) { return x !== c; });
       if (lobby && !G) { lobby = lobby.filter(function (p) { return p.seat !== c.peer; }); renderLobby(); }
@@ -3848,11 +3901,14 @@ $('lobLeave').onclick = function () { try { sessionStorage.removeItem('sg_sess')
 $('copyLink').onclick = function () { var u = location.origin + location.pathname + '?room=' + roomCode; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('コピーしました'); }, function () { prompt('このリンクを送ってね', u); }); };
 $('joinRoom').onclick = function () {
   var nm = myName(); if (!nm) return; var code = $('onCode').value.trim().toUpperCase(); if (code.length < 4) return toast('部屋コードを入れてね');
-  mode = 'client'; roomCode = code; myNameStr = nm; peer = new Peer(PEER_OPTS); toast('つないでいます…');
+  mode = 'client'; roomCode = code; myNameStr = nm; startSigWatch(); peer = new Peer(PEER_OPTS); bindPeerLife(peer); toast('つないでいます…');
   var ptries = 0, rtries = 0;
-  function connect() { hostConn = peer.connect(ID_PREFIX + code, { reliable: true });
-    hostConn.on('open', function () { rtries = 0; try { sessionStorage.setItem('sg_sess', JSON.stringify({ code: code, name: nm })); } catch (e) {} hostConn.send({ t: 'hello', name: nm }); });
+  function connect() { if (!peer || peer.destroyed) return; if (peer.disconnected) { ensureSignaling(); setTimeout(connect, 1200); return; } hostConn = peer.connect(ID_PREFIX + code, { reliable: true });
+    hostConn.on('open', function () { rtries = 0; lastPeerMsg = Date.now(); try { sessionStorage.setItem('sg_sess', JSON.stringify({ code: code, name: nm })); } catch (e) {} hostConn.send({ t: 'hello', name: nm }); });
     hostConn.on('data', function (m) {
+      lastPeerMsg = Date.now();
+      if (m.t === 'fuu-ping') { try { hostConn.send({ t: 'fuu-pong', ts: m.ts }); } catch (e) {} return; }
+      if (m.t === 'fuu-pong') return;
       if (m.t === 'fuu-goto') { if (PARTY) FuuParty.handle(m); }
       else if (m.t === 'lobby') { lobby = m.players; renderLobby(); }
       else if (m.t === 'state') { G = m.g; mySeat = m.seat; changed(); }
@@ -3860,8 +3916,9 @@ $('joinRoom').onclick = function () {
     });
     hostConn.on('close', function () { toast('ホストとの接続が切れました。つなぎなおしています…'); retry(); });
   }
-  function retry() { if (++rtries > 60) return; setTimeout(function () { try { hostConn && hostConn.close(); } catch (e) {} if (peer && !peer.destroyed && !peer.disconnected) connect(); else { try { peer.destroy(); } catch (e) {} peer = new Peer(PEER_OPTS); peer.on('open', connect); peer.on('error', onPeerErr); } }, 2000); }
-  function onPeerErr(e) { if (e.type === 'peer-unavailable' && (PARTY || G) && ((!lobby && !G) || G) && ++ptries < (PARTY ? FuuParty.retries : 60)) { if (!G) toast('ホストを待っています…'); setTimeout(connect, PARTY ? FuuParty.retryMs : 2000); return; } toast(e.type === 'peer-unavailable' ? 'その部屋が見つかりません' : '通信エラー：' + e.type); }
+  function retry() { if (++rtries > 60) { toast('つながりませんでした。電波を確かめて、もう一度部屋に入ってね'); return; } setTimeout(function () { try { hostConn && hostConn.close(); } catch (e) {} if (peer && !peer.destroyed && !peer.disconnected) connect(); else if (peer && peer.disconnected && !peer.destroyed) { ensureSignaling(); setTimeout(connect, 1200); } else { try { peer.destroy(); } catch (e) {} peer = new Peer(PEER_OPTS); bindPeerLife(peer); peer.on('open', connect); peer.on('error', onPeerErr); } }, 2000); }
+  sgGuestRetry = retry;
+  function onPeerErr(e) { if (e.type === 'peer-unavailable' && (PARTY || G) && ((!lobby && !G) || G) && ++ptries < (PARTY ? FuuParty.retries : 60)) { if (!G) toast('ホストを待っています…'); setTimeout(connect, PARTY ? FuuParty.retryMs : 2000); return; } toast(e.type === 'peer-unavailable' ? 'その部屋が見つかりません' : peerErrText(e.type)); }
   peer.on('open', connect);
   if (PARTY) var watch = setInterval(function () { if (lobby || G) { clearInterval(watch); return; } if (peer.open && !(hostConn && hostConn.open)) { try { hostConn && hostConn.close(); } catch (e) {} connect(); } }, FuuParty.watchMs);
   peer.on('error', onPeerErr);

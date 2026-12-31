@@ -7072,6 +7072,77 @@ var qrcode = function() {
   var roomCode = '';
   var lobby = null;
   var PARTY = (window.FuuParty && FuuParty.info) ? FuuParty.info : null;
+  var hostTries = 0, guestName = '', guestTries = 0, lastHostMsg = 0, hbOn = false, leftRoom = false;
+  var guestConnect = null;
+
+  function peerErrText(t) {
+    if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return 'つなぐためのサーバーに届きません。電波やWi-Fiを確かめて、少し待ってね';
+    if (t === 'browser-incompatible') return 'このブラウザはオンライン対戦に対応していません';
+    if (t === 'unavailable-id') return '前の部屋の情報がまだ残っています。少し待ってからもう一度ためしてね';
+    if (t === 'peer-unavailable') return 'その部屋が見つかりません';
+    return '通信がうまくいきませんでした。電波を確かめて、もう一度ためしてね';
+  }
+  function ensureSignaling() {
+    if (leftRoom || !peer || peer.destroyed) return;
+    if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
+  }
+  function bindPeerLife(p) {
+    p.on('disconnected', function () {
+      if (p !== peer || leftRoom) return;
+      setTimeout(ensureSignaling, 700);
+    });
+  }
+  function startNetWatch() {
+    if (hbOn) return;
+    hbOn = true;
+    setInterval(function () {
+      ensureSignaling();
+      if (netMode === 'client' && !leftRoom && !(hostConn && hostConn.open) && guestConnect) guestConnect();
+    }, 5000);
+    setInterval(bowlHeartbeat, 4000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) onBowlWake(); });
+    window.addEventListener('pageshow', function () { onBowlWake(); });
+    window.addEventListener('online', function () { onBowlWake(); });
+  }
+  function onBowlWake() {
+    if (leftRoom) return;
+    ensureSignaling();
+    if (netMode === 'client' && !(hostConn && hostConn.open) && guestConnect) guestConnect();
+  }
+  function bowlHeartbeat() {
+    if (leftRoom) return;
+    var now = Date.now();
+    if (netMode === 'host') {
+      conns.forEach(function (c) { try { if (c.open) c.send({ t: 'fuu-ping', ts: now }); } catch (e) {} });
+    } else if (netMode === 'client' && hostConn && hostConn.open) {
+      try { hostConn.send({ t: 'fuu-ping', ts: now }); } catch (e) {}
+      if (lastHostMsg && now - lastHostMsg > 14000 && guestConnect) {
+        try { hostConn.close(); } catch (e) {}
+        hostConn = null;
+        guestConnect();
+      }
+    }
+  }
+  function seatOfPeer(pid) {
+    if (!lobby) return -1;
+    return lobby.findIndex(function (p) { return p.peerId === pid; });
+  }
+  function markGuestAway(pid) {
+    var seat = seatOfPeer(pid);
+    conns = conns.filter(function (x) { return x.peer !== pid; });
+    if (seat < 0) return;
+    if (!G) {
+      lobby = lobby.filter(function (p) { return p.peerId !== pid; });
+      renderLobby();
+      return;
+    }
+    lobby[seat].away = true;
+    if (G.players[seat] && G.players[seat].cpu == null) {
+      G.players[seat].cpu = 1;
+      toast(G.players[seat].name + ' が抜けたのでCPUが代わりに投げます');
+      scheduleCpuIfNeeded();
+    }
+  }
 
   function genCode() {
     var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -7194,8 +7265,12 @@ var qrcode = function() {
     roomCode = (PARTY && PARTY.host && PARTY.code) ? PARTY.code : genCode();
     lobby = [{ name: nm, emoji: '🎳', cpu: null, peerId: 'host' }];
     conns = [];
+    leftRoom = false;
+    startNetWatch();
     peer = new window.Peer(ID_PREFIX + roomCode, PEER_OPTS);
+    bindPeerLife(peer);
     peer.on('open', function () {
+      hostTries = 0;
       toast('部屋 ' + roomCode + ' をつくりました！');
       renderLobby();
     });
@@ -7203,11 +7278,27 @@ var qrcode = function() {
       conns.push(c);
       c.on('data', function (m) {
         if (!m || typeof m !== 'object') return;
+        if (m.t === 'fuu-ping') { try { c.send({ t: 'fuu-pong', ts: m.ts }); } catch (e) {} return; }
+        if (m.t === 'fuu-pong') return;
         if (m.t === 'hello') {
-          if (G) { c.send({ t: 'err', msg: 'すでにゲームが始まっています' }); return; }
+          var gname = String(m.name || 'ゲスト').slice(0, 10);
+          if (G) {
+            var back = lobby.findIndex(function (p) { return p.away && p.name === gname; });
+            if (back < 0) { c.send({ t: 'err', msg: 'すでにゲームが始まっています' }); return; }
+            lobby[back].away = false;
+            lobby[back].peerId = c.peer;
+            if (G.players[back]) G.players[back].cpu = null;
+            try {
+              c.send({ t: 'resume', state: JSON.parse(JSON.stringify(G)), seat: back, config: lastConfig });
+            } catch (e) {}
+            toast(gname + ' がもどってきました');
+            scheduleCpuIfNeeded();
+            return;
+          }
+          if (lobby.some(function (p) { return p.peerId === c.peer; })) return;
           if (lobby.length >= Data.MAX_PLAYERS) { c.send({ t: 'err', msg: '満員（4人）です' }); return; }
           var ems = ['🐰', '🤖', '😺', '🐶', '🦊'];
-          lobby.push({ name: String(m.name || 'ゲスト').slice(0, 10), emoji: ems[(lobby.length - 1) % ems.length], cpu: null, peerId: c.peer });
+          lobby.push({ name: gname, emoji: ems[(lobby.length - 1) % ems.length], cpu: null, peerId: c.peer });
           renderLobby();
         } else if (m.t === 'throw' && G) {
           var seat = lobby.findIndex(function (p) { return p.peerId === c.peer; });
@@ -7216,15 +7307,18 @@ var qrcode = function() {
           }
         }
       });
-      c.on('close', function () {
-        conns = conns.filter(function (x) { return x !== c; });
-        if (!G && lobby) {
-          lobby = lobby.filter(function (p) { return p.peerId !== c.peer; });
-          renderLobby();
-        }
-      });
+      c.on('close', function () { markGuestAway(c.peer); });
     });
-    peer.on('error', function (e) { toast('通信エラー：' + e.type); });
+    peer.on('error', function (e) {
+      if (e && e.type === 'unavailable-id' && PARTY && PARTY.host && hostTries < 25) {
+        hostTries++;
+        try { peer.destroy(); } catch (x) {}
+        toast('部屋を開きなおしています…（' + hostTries + '）');
+        setTimeout(function () { if (!leftRoom) $('mkRoom').onclick(); }, 2500);
+        return;
+      }
+      toast(peerErrText(e && e.type));
+    });
   };
 
   $('joinRoom').onclick = function () {
@@ -7234,25 +7328,53 @@ var qrcode = function() {
     if (code.length < 4) return toast('4文字の部屋コードを入れてね');
     netMode = 'client';
     roomCode = code;
+    guestName = nm;
+    leftRoom = false;
+    guestTries = 0;
+    startNetWatch();
     peer = new window.Peer(PEER_OPTS);
+    bindPeerLife(peer);
     toast('部屋 ' + code + ' につないでいます…');
     var ptries = 0;
+    var joined = false;
 
     function connect() {
+      if (leftRoom || !peer || peer.destroyed) return;
+      if (peer.disconnected) { ensureSignaling(); setTimeout(connect, 1200); return; }
+      if (!peer.open) return;
+      if (hostConn && hostConn.open) return;
+      try { if (hostConn) hostConn.close(); } catch (e) {}
       hostConn = peer.connect(ID_PREFIX + code, { reliable: true });
-      hostConn.on('open', function () {
-        hostConn.send({ t: 'hello', name: nm });
+      var conn = hostConn;
+      conn.on('open', function () {
+        if (conn !== hostConn) return;
+        lastHostMsg = Date.now();
+        conn.send({ t: 'hello', name: guestName });
       });
-      hostConn.on('data', function (m) {
-        if (!m || typeof m !== 'object') return;
+      conn.on('data', function (m) {
+        if (conn !== hostConn || !m || typeof m !== 'object') return;
+        lastHostMsg = Date.now();
+        if (m.t === 'fuu-ping') { try { conn.send({ t: 'fuu-pong', ts: m.ts }); } catch (e) {} return; }
+        if (m.t === 'fuu-pong') return;
         if (m.t === 'fuu-goto') { if (PARTY && window.FuuParty) FuuParty.handle(m); }
         else if (m.t === 'lobby') {
+          joined = true;
           lobby = m.players;
           selMode = m.mode || selMode;
           selFrames = m.frames || selFrames;
           renderLobby();
         } else if (m.t === 'start') {
+          joined = true;
           startGame(m.config, 'client', m.seat != null ? m.seat : mySeat);
+        } else if (m.t === 'resume' && m.state) {
+          joined = true;
+          G = m.state;
+          mySeat = m.seat != null ? m.seat : mySeat;
+          netMode = 'client';
+          if (m.config) lastConfig = m.config;
+          showScreen('sPlay');
+          renderPlayUI();
+          toast('試合にもどったよ');
         } else if (m.t === 'throwSync') {
           commitThrow(m.params || {}, true);
         } else if (m.t === 'err') {
@@ -7260,17 +7382,23 @@ var qrcode = function() {
           setTimeout(function () { location.href = location.pathname; }, 1600);
         }
       });
-      hostConn.on('close', function () { toast('ホストとの接続が切れました'); });
+      conn.on('close', function () {
+        if (conn !== hostConn || leftRoom) return;
+        hostConn = null;
+        toast('ホストとの接続が切れました。つなぎなおしています…');
+        setTimeout(connect, 1500);
+      });
     }
+    guestConnect = connect;
 
     peer.on('open', connect);
     peer.on('error', function (e) {
-      if (e.type === 'peer-unavailable' && PARTY && ++ptries < (window.FuuParty.retries || 25)) {
-        toast('ホストを待っています…');
-        setTimeout(connect, window.FuuParty.retryMs || 1500);
+      if (e.type === 'peer-unavailable' && (PARTY || joined) && ++ptries < (PARTY ? (window.FuuParty.retries || 40) : 20)) {
+        toast(joined ? 'ホストを待っています…' : 'ホストを待っています…');
+        setTimeout(connect, PARTY ? (window.FuuParty.retryMs || 1500) : 1500);
         return;
       }
-      toast(e.type === 'peer-unavailable' ? 'その部屋が見つかりません' : '通信エラー：' + e.type);
+      toast(e.type === 'peer-unavailable' ? 'その部屋が見つかりません。コードを確かめてね' : peerErrText(e.type));
     });
   };
 
