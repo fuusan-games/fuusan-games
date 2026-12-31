@@ -6799,6 +6799,98 @@ function charFaceSVG(def){
       try{if(Net.peer)Net.peer.destroy();}catch(e){}
       Net.peer=null;Net.conns={};Net.hostConn=null;
     },
+    errText:function(t){
+      if(t==="network"||t==="server-error"||t==="socket-error"||t==="socket-closed")return "つなぐためのサーバーに届きません。電波やWi-Fiを確かめて、もう一度試してね。";
+      if(t==="browser-incompatible")return "このブラウザはオンライン対戦に対応していないよ。";
+      if(t==="unavailable-id")return "前の部屋の情報がまだ残っているよ。少し待ってからもう一度試してね。";
+      if(t==="peer-unavailable")return "部屋が見つからないよ。コードを確認してね。";
+      return "通信がうまくいかなかったよ。電波を確かめて、もう一度試してね。";
+    },
+    ensureSignaling:function(){
+      if(Net.intentionalLeave||!Net.peer||Net.peer.destroyed)return;
+      if(Net.peer.disconnected){try{Net.peer.reconnect();}catch(e){}}
+    },
+    startNetWatch:function(){
+      if(Net._watchOn)return;
+      Net._watchOn=true;
+      setInterval(function(){
+        Net.ensureSignaling();
+        if(!Net.isHost&&!Net.intentionalLeave&&Net.roomCode&&!(Net.hostConn&&Net.hostConn.open)&&Net.inRoom)Net.guestRedial();
+      },5000);
+      setInterval(function(){Net.heartbeat();},4000);
+      document.addEventListener("visibilitychange",function(){if(!document.hidden)Net.onWake();});
+      window.addEventListener("pageshow",function(){Net.onWake();});
+      window.addEventListener("online",function(){Net.onWake();});
+    },
+    onWake:function(){
+      Net.ensureSignaling();
+      if(!Net.isHost&&!Net.intentionalLeave&&Net.inRoom&&!(Net.hostConn&&Net.hostConn.open))Net.guestRedial();
+    },
+    heartbeat:function(){
+      if(Net.intentionalLeave)return;
+      var now=Date.now();
+      if(Net.isHost){
+        Object.keys(Net.conns).forEach(function(k){
+          try{if(Net.conns[k]&&Net.conns[k].open!==false)Net.conns[k].send({type:"fuu-ping",ts:now});}catch(e){}
+        });
+      }else if(Net.hostConn&&Net.hostConn.open){
+        try{Net.hostConn.send({type:"fuu-ping",ts:now});}catch(e){}
+        if(Net.lastHostMsg&&now-Net.lastHostMsg>14000){
+          try{Net.hostConn.close();}catch(e){}
+          Net.hostConn=null;
+          Net.guestRedial();
+        }
+      }
+    },
+    guestRedial:function(){
+      if(Net.intentionalLeave||Net.isHost||!Net.roomCode)return;
+      if(!Net.peer||Net.peer.destroyed){
+        var code=Net.roomCode, started=Net.started, idx=Net.myIndex;
+        Net.inRoom=false;
+        Net.joinRoom(code);
+        Net._resumeSeat=idx;Net._resumeStarted=started;
+        return;
+      }
+      if(Net.peer.disconnected){Net.ensureSignaling();setTimeout(function(){Net.guestRedial();},1200);return;}
+      if(!Net.peer.open)return;
+      if(Net.hostConn&&Net.hostConn.open)return;
+      if(Net._redialing&&Date.now()-Net._redialAt<2500)return;
+      Net._redialing=true;Net._redialAt=Date.now();
+      var previous=Net.hostConn;Net.hostConn=null;
+      try{if(previous)previous.close();}catch(e){}
+      var conn=Net.peer.connect(Net.roomId(Net.roomCode),{reliable:true});
+      Net.hostConn=conn;
+      conn.on("open",function(){
+        if(Net.hostConn!==conn||Net.intentionalLeave)return;
+        Net._redialing=false;Net.lastHostMsg=Date.now();
+        conn.send(Object.assign({type:"hello",v:Net.proto},Net.selfInfo()));
+      });
+      conn.on("data",function(msg){
+        if(Net.hostConn!==conn)return;
+        Net.lastHostMsg=Date.now();
+        if(msg&&msg.type==="fuu-ping"){try{conn.send({type:"fuu-pong",ts:msg.ts});}catch(e){}return;}
+        if(msg&&msg.type==="fuu-pong")return;
+        Net.guestReceive(msg);
+      });
+      conn.on("close",function(){
+        if(Net.hostConn!==conn||Net.intentionalLeave)return;
+        Net.hostConn=null;Net._redialing=false;
+        Net.guestLost();
+      });
+      conn.on("error",function(){});
+    },
+    guestLost:function(){
+      if(Net.intentionalLeave||Net.partySwitching)return;
+      Net.guestRetryN=(Net.guestRetryN||0)+1;
+      var max=(PARTY&&window.FuuParty)?(window.FuuParty.retries||40):12;
+      if(Net.guestRetryN<=max){
+        Net.status("ホストとの接続が切れました。つなぎなおしているよ…",true);
+        clearTimeout(Net.retryTimer);
+        Net.retryTimer=setTimeout(function(){Net.guestRedial();},1500);
+        return;
+      }
+      Net.hostGone(true);
+    },
     unavailableMsg:function(code){
       Net.status("オンライン部品（PeerJS）がまだ同梱されていないため、この版では部屋に接続できません。\n"
         +(code?"部屋コード「"+code+"」は入力済みだよ。":"")
@@ -6811,6 +6903,7 @@ function charFaceSVG(def){
       Net.cleanupPeer();
       if(!retry)Net.hostTries=0;
       var fixed=!!(PARTY&&PARTY.host&&PARTY.code===code);
+      Net.startNetWatch();
       Net.intentionalLeave=false;Net.partySwitching=false;Net.isHost=true;Net.myIndex=0;Net.roomCode=code;
       Net.status("部屋を作っているよ…");
       var p;
@@ -6845,18 +6938,20 @@ function charFaceSVG(def){
             Net.createRoom(Net.genCode(),true);return;
           }
         }
-        Net.status("接続エラー: "+((err&&err.type)||"不明")+"。もう一度試してね。",true);
+        Net.status(Net.errText(err&&err.type),true);
       });
       p.on("disconnected",function(){
         if(Net.peer!==p||Net.intentionalLeave)return;
         Net.status("接続が切れたよ。再接続を試みているよ…",true);
-        try{p.reconnect();}catch(e){}
+        Net.ensureSignaling();
       });
     },
     acceptGuest:function(conn){
       var seat=-1;
       conn.on("data",function(msg){
         if(!msg||!msg.type)return;
+        if(msg.type==="fuu-ping"){try{conn.send({type:"fuu-pong",ts:msg.ts});}catch(e){}return;}
+        if(msg.type==="fuu-pong")return;
         if(msg.type==="hello"){
           if(seat>=0)return;  // 同じ接続からの二重helloで席が漏れるのを防ぐ
           if(Net.started){
@@ -6960,7 +7055,8 @@ function charFaceSVG(def){
       if(Net.inRoom){Net.status("もう部屋に入っているよ（コード "+Net.roomCode+"）");return;}
       if(!Net.available()){Net.unavailableMsg(code);return;}
       Net.cleanupPeer();
-      Net.intentionalLeave=false;Net.partySwitching=false;Net.isHost=false;Net.roomCode=code;
+      Net.startNetWatch();
+      Net.intentionalLeave=false;Net.partySwitching=false;Net.isHost=false;Net.roomCode=code;Net.guestRetryN=0;
       Net.status("部屋 "+code+" に接続しているよ…");
       var p;
       try{p=Net.peer=new window.Peer(undefined,HUB_PEER_OPTS);}
@@ -6993,13 +7089,20 @@ function charFaceSVG(def){
         var opened=false;
         conn.on("open",function(){
           if(!active()||Net.hostConn!==conn)return;
-          opened=true;
+          opened=true;Net.lastHostMsg=Date.now();
           conn.send(Object.assign({type:"hello",v:Net.proto},Net.selfInfo()));
         });
-        conn.on("data",function(msg){if(active()&&Net.hostConn===conn)Net.guestReceive(msg);});
+        conn.on("data",function(msg){
+          if(!active()||Net.hostConn!==conn)return;
+          Net.lastHostMsg=Date.now();
+          if(msg&&msg.type==="fuu-ping"){try{conn.send({type:"fuu-pong",ts:msg.ts});}catch(e){}return;}
+          if(msg&&msg.type==="fuu-pong")return;
+          Net.guestReceive(msg);
+        });
         function ended(){
           if(!active()||Net.hostConn!==conn)return;
           if(!opened&&!Net.inRoom&&(Net.guestRetrying||retryDial()))return;
+          if(opened||Net.inRoom){Net.hostConn=null;Net.guestLost();return;}
           Net.hostGone(opened);
         }
         conn.on("close",ended);
@@ -7013,11 +7116,17 @@ function charFaceSVG(def){
         if(!active()||dialing)return;
         dial();
       });
+      p.on("disconnected",function(){
+        if(!active())return;
+        Net.status("接続が切れたよ。再接続を試みているよ…",true);
+        Net.ensureSignaling();
+      });
       p.on("error",function(err){
         if(!active())return;
         if(err&&err.type==="peer-unavailable"){
+          if(Net.inRoom){Net.guestLost();return;}
           if(!retryDial())Net.status("部屋が見つからないよ。コードを確認してね。",true);
-        }else Net.status("接続エラー: "+((err&&err.type)||"不明")+"。もう一度試してね。",true);
+        }else Net.status(Net.errText(err&&err.type),true);
       });
     },
     guestReceive:function(msg){
@@ -7035,7 +7144,8 @@ function charFaceSVG(def){
         attachHubParty();
         if(msg.v!=null&&msg.v!==Net.proto)
           toast("相手とゲームの版が違うよ。両方とも最新版に更新してね",3600);
-        Net.myIndex=msg.myIndex;Net.inRoom=true;
+        Net.myIndex=msg.myIndex;Net.inRoom=true;Net.guestRetryN=0;
+        if($("hostOv"))$("hostOv").classList.remove("open");
         Net.roster=sanitizePlayers(msg.roster).map(function(r,i){
           r.host=(i===0);return r;});
         if(msg.started)Net.started=true;
@@ -8911,7 +9021,10 @@ function charFaceSVG(def){
     if(document.hidden){
       if(ui.gauge==="power"||ui.gauge==="impact")cancelGauge();
       Sound.setSuspended(true);
-    }else Sound.setSuspended(false);
+    }else{
+      Sound.setSuspended(false);
+      if(Net&&Net.onWake)Net.onWake();
+    }
   });
   var resizeTm=null;
   window.addEventListener("resize",function(){
